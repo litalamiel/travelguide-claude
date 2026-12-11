@@ -660,6 +660,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .locked { left: 8px; right: 8px; width: auto; bottom: 8px; z-index: 9; }
 }
 
+/* Itinerary slot (design A) and Edit day drag (design C) */
+.slotcard { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.slotcard--food { border-color: #fecaca; }
+.slotcard--edit { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; padding-left: 22px; }
+.slotcard__grip { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 14px; letter-spacing: -2px; user-select: none; }
+.slotcard__main { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; border: none; background: none; padding: 0; text-align: left; cursor: pointer; color: var(--ink); min-width: 0; }
+.slotcard--edit .slotcard__main { cursor: grab; }
+.slotcard__pill { display: inline-flex; align-items: center; gap: 5px; color: #fff; border-radius: 999px; padding: 2px 9px 2px 6px; font-size: 11px; font-weight: 700; }
+.slotcard__name { font-size: 15px; font-weight: 800; line-height: 1.25; }
+.slotcard__tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.slotcard__sum { font-size: 13px; color: #475569; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.slotcard__note { margin: 0; background: #fef9c3; color: #713f12; border-radius: 8px; padding: 6px 8px; font-size: 12px; white-space: pre-wrap; }
+.slotcard__noteedit textarea { width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 12px; resize: vertical; background: #fffdf0; }
+.tl__row--drag { position: relative; z-index: 5; }
+.tl__row--drag .slotcard { box-shadow: 0 10px 24px rgba(15,23,42,.25); border-color: var(--accent); transform: rotate(-1deg); cursor: grabbing; }
+.tl__time--moved { color: #0f766e; background: #ccfbf1; border-radius: 6px; padding: 0 4px; }
+.tl__row--stop { grid-template-columns: 52px minmax(0, 1fr); }
 
 /* ===== Atelier design (Lital's pick, Nov 25 2026): serif headlines, spaced capitals, square buttons, hairlines on cream. ===== */
 :root{--ink:#292E24;--muted:#6E7366;--line:#E3DED3;--bg:#F8F6F1;--soft:#F1EEE7;--accent:#292E24;--tan:#C4A27E;--sage:#616959;--shadow:none}
@@ -774,3 +791,15 @@ select,input,textarea{border-radius:0!important}
 .tl__name small{font-weight:400!important}
 .slot--add,.tl__card select,.tl__card--food select{border:1px dashed var(--tan)!important;color:var(--ink)!important;background:transparent!important}
 .slot,.slot *{color:var(--ink)!important;border-color:var(--tan)!important;border-radius:0!important}
+/* Atelier: itinerary slot cards (added after the slot redesign) */
+.slotcard{border-radius:0!important;background:#fff!important;border-color:var(--line)!important}
+.slotcard--food{border-color:var(--tan)!important}
+.slotcard__grip{color:var(--tan)!important}
+.slotcard__pill{background:transparent!important;color:var(--sage)!important;padding:0!important;font-size:10px!important;letter-spacing:.18em;text-transform:uppercase;font-weight:500!important}
+.slotcard__pill svg{color:var(--tan)}
+.slotcard__name{font-family:'Cormorant Garamond',serif;font-weight:500!important;font-size:21px!important;line-height:1.1!important}
+.slotcard__sum{color:var(--sage)!important;font-size:13px!important;line-height:1.55!important}
+.slotcard__note{border-radius:0!important;background:transparent!important;color:var(--ink)!important;border-left:2px solid var(--tan);padding:2px 0 2px 10px!important;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:16px!important}
+.slotcard__noteedit textarea{border-radius:0!important;border-color:var(--line)!important}
+.tl__row--drag .slotcard{box-shadow:0 20px 40px -20px rgba(41,46,36,.45)!important;border-color:var(--ink)!important;transform:none!important}
+.tl__time--moved{color:var(--ink)!important;background:transparent!important;border-bottom:1px solid var(--tan);border-radius:0!important}
