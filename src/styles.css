@@ -813,9 +813,12 @@ select,input,textarea{border-radius:0!important}
 .slotcard__noteedit textarea{border-radius:0!important;border-color:var(--line)!important}
 .tl__row--drag .slotcard{box-shadow:0 20px 40px -20px rgba(41,46,36,.45)!important;border-color:var(--ink)!important;transform:none!important}
 .tl__time--moved{color:var(--ink)!important;background:transparent!important;border-bottom:1px solid var(--tan);border-radius:0!important}
-/* Atelier: night row hotel suggestion */
+/* Atelier: night row hotel suggestion (dark card, cream text) */
+.tl__night{border-radius:0!important;background:var(--ink)!important;color:#F8F6F1!important}
+.tl__night select{border-radius:0!important}
 .night__badge{border-radius:0!important;background:transparent!important;border:1px solid var(--tan)!important;color:var(--tan)!important;font-size:10px!important;letter-spacing:.16em;text-transform:uppercase;font-weight:500!important}
-.night__badge--new{border-color:var(--ink)!important;color:var(--ink)!important}
-.night__name{font-family:'Cormorant Garamond',serif;font-weight:500!important;font-size:19px!important;color:var(--ink)!important}
-.night__btn{border-radius:0!important;background:transparent!important;border:1px solid var(--ink)!important;color:var(--ink)!important;font-size:11px!important;letter-spacing:.14em;text-transform:uppercase}
-.night__btn--go{background:var(--ink)!important;color:#F8F6F1!important}
+.night__badge--new{border-color:#F8F6F1!important;color:#F8F6F1!important}
+.night__name{font-family:'Cormorant Garamond',serif;font-weight:500!important;font-size:20px!important;color:#F8F6F1!important}
+.tl__night strong{color:#F8F6F1!important}
+.night__btn{border-radius:0!important;background:transparent!important;border:1px solid #F8F6F1!important;color:#F8F6F1!important;font-size:11px!important;letter-spacing:.14em;text-transform:uppercase}
+.night__btn--go{background:var(--tan)!important;border-color:var(--tan)!important;color:var(--ink)!important}
