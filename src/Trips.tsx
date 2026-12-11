@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { categoryById } from './categories';
 import { DAY_COLORS } from './MapView';
 import { buildTimeline, type Row } from './timeline';
 import { useSummary } from './summary';
+import { nearbyHotels, type SearchResult } from './geocode';
+import { km } from './planner';
 import type { DayKind, DayPlan, Place, SavedTrip, TripDay } from './types';
 
 const P = {
@@ -71,11 +73,13 @@ function group(rows: Row[]) {
 }
 
 /** Saved trip shown as a timeline with times, grouped by time of day. */
-export function Itinerary({ trip, days, places, activeDay, onActiveDay, onChange, onClose, onDelete, onSelectPlace }: {
+export function Itinerary({ trip, days, places, activeDay, onActiveDay, onChange, onClose, onDelete, onSelectPlace, onAddHotel }: {
   trip: SavedTrip; days: DayPlan[]; places: Place[];
   activeDay?: number; onActiveDay: (d?: number) => void;
   onChange: (t: SavedTrip) => void; onClose: () => void; onDelete: () => void;
   onSelectPlace: (id: string) => void;
+  /** Saves a suggested hotel to the map and returns its new id. */
+  onAddHotel: (h: SearchResult) => string;
 }) {
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(trip.name);
@@ -163,7 +167,7 @@ export function Itinerary({ trip, days, places, activeDay, onActiveDay, onChange
           d={d} raw={raw} i={i} last={i === days.length - 1} prevStay={days[i - 1]?.stay} title={dayTitle(d, raw, i)}
           days={days} unplanned={unplanned} hotels={hotels} editTime={editTime} setEditTime={setEditTime}
           setDay={setDay} move={move} moveToDay={moveToDay} removeStop={removeStop} addStop={addStop} setTime={setTime}
-          deleteDay={days.length > 1 ? () => deleteDay(i) : undefined} onSelectPlace={onSelectPlace}
+          deleteDay={days.length > 1 ? () => deleteDay(i) : undefined} onSelectPlace={onSelectPlace} onAddHotel={onAddHotel}
         />
       )}
 
@@ -177,6 +181,103 @@ export function Itinerary({ trip, days, places, activeDay, onActiveDay, onChange
         <button className="link-btn link-btn--danger" onClick={() => setConfirmDelete(true)}>Delete trip</button>
       )}
     </aside>
+  );
+}
+
+/** Within this distance a saved hotel counts as "close to today's stops"; beyond it we suggest a real hotel nearby. */
+const NEAR_KM = 15;
+const medianPoint = (ps: Place[]) => {
+  const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+  return { lat: med(ps.map((p) => p.lat)), lng: med(ps.map((p) => p.lng)) };
+};
+const fmtKm = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`);
+
+/** Night row (hotel option A): the chosen or recommended hotel, or the nearest real hotel when none is saved nearby. */
+function NightCard({ last, nightNo, stayId, hotels, near, onStay, onAddHotel, onSelectPlace }: {
+  last: boolean; nightNo: number; stayId?: string; hotels: Place[]; near: Place[];
+  onStay: (id?: string) => void; onAddHotel: (h: SearchResult) => string; onSelectPlace: (id: string) => void;
+}) {
+  const center = near.length ? medianPoint(near) : undefined;
+  const stay = hotels.find((h) => h.id === stayId);
+  const closestSaved = center && hotels.length ? hotels.reduce((a, b) => (km(center, a) <= km(center, b) ? a : b)) : undefined;
+  const savedNear = !!closestSaved && km(center!, closestSaved) <= NEAR_KM;
+  const needSuggestion = !last && !!center && !stay && !savedNear;
+  const [found, setFound] = useState<(SearchResult & { km: number })[]>();
+  const [pick, setPick] = useState(0);
+  const key = center ? `${center.lat.toFixed(3)},${center.lng.toFixed(3)}` : '';
+  useEffect(() => {
+    if (!needSuggestion || !center) return;
+    let alive = true;
+    setFound(undefined); setPick(0);
+    nearbyHotels(center).then((rs) => { if (alive) setFound(rs.slice(0, 4)); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needSuggestion, key]);
+
+  const select = (
+    <select aria-label={`Night ${nightNo} hotel`} value={stayId ?? ''} onChange={(e) => onStay(e.target.value || undefined)}>
+      <option value="">{last ? 'Heading home (no hotel)' : hotels.length ? 'Choose a hotel…' : 'No hotels saved yet'}</option>
+      {hotels.map((h) => <option key={h.id} value={h.id}>{h.name}{center ? ` · ${fmtKm(km(center, h))}` : ''}</option>)}
+    </select>
+  );
+
+  if (last) return <div className="tl__night"><small>End of the trip</small>{select}</div>;
+
+  if (stay) {
+    const recommended = closestSaved?.id === stay.id;
+    const d = center ? km(center, stay) : undefined;
+    return (
+      <div className="tl__night">
+        <small>Night {nightNo} · sleep at</small>
+        <button className="night__name" onClick={() => onSelectPlace(stay.id)}>
+          <strong>{stay.name}</strong>
+          {recommended && <span className="night__badge">★ Recommended</span>}
+        </button>
+        {d !== undefined && <small>{recommended ? "Closest to today's stops" : "Today's stops are"} · {fmtKm(d)}{recommended ? ' · on your map' : ' away'}</small>}
+        {!recommended && closestSaved && center && <small>{closestSaved.name} is closer ({fmtKm(km(center, closestSaved))}), but the plan keeps each hotel for at least 2 nights.</small>}
+        <label className="night__change"><span>Change</span>{select}</label>
+      </div>
+    );
+  }
+
+  if (savedNear && closestSaved) {
+    return (
+      <div className="tl__night">
+        <small>Night {nightNo} · recommended</small>
+        <strong>{closestSaved.name} <span className="night__badge">★ Recommended</span></strong>
+        <small>Closest to today's stops · {fmtKm(km(center!, closestSaved))} · on your map</small>
+        <div className="night__btns">
+          <button className="night__btn night__btn--go" onClick={() => onStay(closestSaved.id)}>Stay here</button>
+          <label className="night__change"><span>Other</span>{select}</label>
+        </div>
+      </div>
+    );
+  }
+
+  const s = found?.[pick];
+  return (
+    <div className="tl__night">
+      <small>Night {nightNo} · {center ? 'suggested' : 'sleep at'}</small>
+      {!center ? select : found === undefined ? <small>Looking for hotels near today's stops…</small> : !s ? (
+        <><small>No hotels found within 25 km. Search for one and save it as a Hotel.</small>{hotels.length > 0 && select}</>
+      ) : (
+        <>
+          <strong>{s.name} <span className="night__badge night__badge--new">Suggested</span></strong>
+          <small>Nearest hotel to today's stops · {fmtKm(s.km)}{s.address ? ` · ${s.address}` : ''}</small>
+          <div className="night__btns">
+            <button className="night__btn night__btn--go" onClick={() => onStay(onAddHotel(s))}>Add to map &amp; stay here</button>
+            {found!.length > 1 && (
+              <label className="night__change"><span>Other nearby</span>
+                <select aria-label="Other hotels nearby" value={pick} onChange={(e) => setPick(Number(e.target.value))}>
+                  {found!.map((h, k) => <option key={k} value={k}>{h.name} · {fmtKm(h.km)}</option>)}
+                </select>
+              </label>
+            )}
+            {hotels.length > 0 && <label className="night__change"><span>Saved hotels</span>{select}</label>}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -212,7 +313,7 @@ function Slot({ r, editing, note, onOpen, onNote, onDragStart, tools }: {
   );
 }
 
-function DayView({ d, raw, i, last, prevStay, title, days, unplanned, hotels, editTime, setEditTime, setDay, move, moveToDay, removeStop, addStop, setTime, deleteDay, onSelectPlace }: {
+function DayView({ d, raw, i, last, prevStay, title, days, unplanned, hotels, editTime, setEditTime, setDay, move, moveToDay, removeStop, addStop, setTime, deleteDay, onSelectPlace, onAddHotel }: {
   d: DayPlan; raw: TripDay; i: number; last: boolean; prevStay?: Place; title: string;
   days: DayPlan[]; unplanned: Place[]; hotels: Place[];
   editTime?: string; setEditTime: (id?: string) => void;
@@ -224,6 +325,7 @@ function DayView({ d, raw, i, last, prevStay, title, days, unplanned, hotels, ed
   setTime: (i: number, id: string, t: string) => void;
   deleteDay?: () => void;
   onSelectPlace: (id: string) => void;
+  onAddHotel: (h: SearchResult) => string;
 }) {
   const [editing, setEditing] = useState(false);
   const kd = kindOf(raw.kind);
@@ -391,13 +493,9 @@ function DayView({ d, raw, i, last, prevStay, title, days, unplanned, hotels, ed
                   <li key={ri} className="tl__row">
                     <span className="tl__timetext">{r.time}</span>
                     <span className="tl__badge tl__badge--night"><Svg d={P.bed} /></span>
-                    <label className="tl__night">
-                      <small>{r.last ? 'End of the trip' : `Night ${r.nightNo} · sleep at`}</small>
-                      <select value={raw.stayId ?? ''} onChange={(e) => setDay(i, { stayId: e.target.value || undefined })}>
-                        <option value="">{r.last ? 'Heading home (no hotel)' : hotels.length ? 'Choose a hotel…' : 'No hotels saved yet'}</option>
-                        {hotels.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
-                      </select>
-                    </label>
+                    <NightCard last={r.last} nightNo={r.nightNo} stayId={raw.stayId} hotels={hotels}
+                      near={d.places.length ? d.places : days[i + 1]?.places ?? []}
+                      onStay={(id) => setDay(i, { stayId: id })} onAddHotel={onAddHotel} onSelectPlace={onSelectPlace} />
                   </li>
                 );
               })}
@@ -405,7 +503,7 @@ function DayView({ d, raw, i, last, prevStay, title, days, unplanned, hotels, ed
           </section>
         );
       })}
-      {!hotels.length && <p className="muted small">To choose where you sleep, save hotels to this map (search, then pick the Hotels category).</p>}
+      {!hotels.length && <p className="muted small">Each night suggests the hotel nearest that day's stops. You can also save your own hotels (search, then pick the Hotels category).</p>}
       {addSelect(`+ Add a place to day ${d.day}`)}
       {editing && deleteDay && <button className="link-btn link-btn--danger" onClick={deleteDay}>Delete day {d.day}{d.places.length ? ' (its stops go back to unplanned)' : ''}</button>}
     </div>

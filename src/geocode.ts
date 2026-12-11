@@ -380,3 +380,24 @@ export async function findCaptionPlace(p: CaptionPlace, near?: { lat: number; ln
 export function candidatesFromCaption(caption: string): string[] {
   return analyzeCaption(caption).map((p) => p.query);
 }
+
+/** Real hotels (OpenStreetMap) closest to a point, nearest first, within `maxKm`. Cached per area for the session. */
+const hotelCache = new Map<string, Promise<(SearchResult & { km: number })[]>>();
+export function nearbyHotels(at: { lat: number; lng: number }, maxKm = 25): Promise<(SearchResult & { km: number })[]> {
+  const key = `${at.lat.toFixed(2)},${at.lng.toFixed(2)}`;
+  const hit = hotelCache.get(key);
+  if (hit) return hit;
+  const R = 6371, rad = Math.PI / 180;
+  const dist = (b: { lat: number; lng: number }) => {
+    const s = Math.sin(((b.lat - at.lat) * rad) / 2) ** 2 + Math.cos(at.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - at.lng) * rad) / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(s));
+  };
+  const job = searchPlaces('hotel', at, ['tourism:hotel', 'tourism:guest_house', 'tourism:apartment', 'tourism:chalet'], 15)
+    .then((rs) => rs.filter((r) => r.name && r.name.toLowerCase() !== 'hotel')
+      .map((r) => ({ ...r, category: 'stay' as CategoryId, km: dist(r) }))
+      .filter((r) => r.km <= maxKm)
+      .sort((a, b) => a.km - b.km))
+    .catch(() => { hotelCache.delete(key); return []; });
+  hotelCache.set(key, job);
+  return job;
+}

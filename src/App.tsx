@@ -408,6 +408,11 @@ export default function App() {
             onClose={() => { setTripId(undefined); setActiveDay(undefined); }}
             onDelete={() => deleteTrip(trip.id)}
             onSelectPlace={select}
+            onAddHotel={(h) => {
+              const id = uid();
+              setPlaces((ps) => [...ps, { id, name: h.name, lat: h.lat, lng: h.lng, address: h.address, category: 'stay', source: 'search', photos: [] }]);
+              return id;
+            }}
           />
         )}
         {/* The place card opens from the map or the list, and also over an open itinerary (pin or stop clicked). */}

@@ -675,3 +675,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tl__row--drag .slotcard { box-shadow: 0 10px 24px rgba(15,23,42,.25); border-color: var(--accent); transform: rotate(-1deg); cursor: grabbing; }
 .tl__time--moved { color: #0f766e; background: #ccfbf1; border-radius: 6px; padding: 0 4px; }
 .tl__row--stop { grid-template-columns: 52px minmax(0, 1fr); }
+
+/* Night row: recommended or suggested hotel (option A) */
+.night__name { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: none; background: none; padding: 0; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.night__name strong, .tl__night > strong { font-size: 15px; }
+.night__badge { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; background: #dcfce7; color: #166534; vertical-align: middle; }
+.night__badge--new { background: #e0f2fe; color: #075985; }
+.night__btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.night__btn { border: none; border-radius: 8px; padding: 7px 10px; font-size: 12px; font-weight: 700; cursor: pointer; background: rgba(255,255,255,.15); color: #fff; }
+.night__btn--go { background: #fff; color: #0f172a; }
+.night__change { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; opacity: .9; max-width: 100%; min-width: 0; }
+.night__change select { height: 30px; font-size: 12px; font-weight: 600; max-width: 200px; min-width: 0; flex: 1 1 auto; }
