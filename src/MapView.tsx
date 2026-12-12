@@ -61,6 +61,8 @@ function mainCluster<T extends { lat: number; lng: number }>(pts: T[]): T[] {
   return kept.length >= pts.length * 0.75 ? kept : pts;
 }
 
+const TAG_ZOOM = 9;
+
 export default function MapView({ places, selectedId, onSelect, onCenterChange, plan, activeDay, flyTo, preview, onPreviewMove, bulk, bulkFocus, onBulkSelect, lockMode, freeSet, onLocked, creatorBadge, fitKey }: Props) {
   const lockedRef = useRef(onLocked);
   lockedRef.current = onLocked;
@@ -138,6 +140,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
         ? `<span class="pin__num">${stop}</span>`
         : `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${c.icon}"/></svg>`;
       btn.innerHTML = `<span class="pin__shape" style="background:${color}"></span><span class="pin__inner">${inner}</span>` +
+        `<span class="pin__tag" aria-hidden="true" style="color:${c.color}">${c.label}</span>` +
         (p.mustSee ? `<span class="pin__star"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="#fff"><path d="${STAR}"/></svg></span>` : '') +
         (p.kids ? `<span class="pin__kids" aria-hidden="true">${KIDS.text}</span>` : '') +
         (lockMode === 'creator' && !isFree ? '<span class="pin__paid" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3"/></svg></span>' : '') +
@@ -146,7 +149,39 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
       btn.addEventListener('click', (e) => { e.stopPropagation(); onSelect(p.id); });
       return new maplibregl.Marker({ element: btn, anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(m);
     });
+    layoutTags();
   }, [places, selectedId, plan, activeDay, onSelect, lockMode, freeSet, creatorBadge]);
+
+  // Category name tags under pins (pick C): shown when zoomed in, hidden where they would overlap.
+  function layoutTags() {
+    const m = map.current;
+    if (!m) return;
+    const box = m.getContainer();
+    const on = m.getZoom() >= TAG_ZOOM;
+    box.classList.toggle('map--tags', on);
+    if (!on) return;
+    const taken: { x: number; y: number }[] = [];
+    // Selected pin first so its tag wins; then the rest in order.
+    const ms = [...markers.current].sort((a, b) => Number(b.getElement().classList.contains('pin--selected')) - Number(a.getElement().classList.contains('pin--selected')));
+    const pts = markers.current.map((mk) => m.project(mk.getLngLat()));
+    for (const mk of ms) {
+      const tag = mk.getElement().querySelector<HTMLElement>('.pin__tag');
+      if (!tag) continue;
+      const pt = m.project(mk.getLngLat());
+      // Hide a tag that would collide with another tag, or sit under another pin.
+      const clash = taken.some((q) => Math.abs(q.x - pt.x) < 76 && Math.abs(q.y - pt.y) < 40)
+        || pts.some((q) => (q.x !== pt.x || q.y !== pt.y) && Math.abs(q.x - pt.x) < 48 && q.y - pt.y > -8 && q.y - pt.y < 54);
+      tag.classList.toggle('pin__tag--hide', clash);
+      if (!clash) taken.push({ x: pt.x, y: pt.y });
+    }
+  }
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    m.on('zoomend', layoutTags);
+    return () => { m.off('zoomend', layoutTags); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Fit all places in view on request.
   useEffect(() => {

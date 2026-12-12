@@ -12,7 +12,7 @@ const bookUrl = (p: Place) => `https://www.google.com/search?q=${encodeURICompon
 const canBook = (p: Place) => p.category === 'stay' || p.category === 'experiences';
 
 /** Card A: photo, bold name, pill tags, note or reel caption, and buttons. */
-function PlaceCard({ p, on, onSelect }: { p: Place; on: boolean; onSelect: () => void }) {
+function PlaceCard({ p, on, onSelect, onBucket }: { p: Place; on: boolean; onSelect: () => void; onBucket?: () => void }) {
   const c = categoryById(p.category);
   const text = p.note || p.reel?.caption || p.address || '';
   const stop = (e: React.MouseEvent) => e.stopPropagation();
@@ -39,6 +39,8 @@ function PlaceCard({ p, on, onSelect }: { p: Place; on: boolean; onSelect: () =>
             {p.reelUrl && <a className="pbtn" href={p.reelUrl} target="_blank" rel="noreferrer" onClick={stop}>Watch reel</a>}
             {canBook(p) && <a className="pbtn pbtn--dark" href={bookUrl(p)} target="_blank" rel="noreferrer" onClick={stop}>Book ↗</a>}
             <a className="pbtn" href={mapsUrl(p)} target="_blank" rel="noreferrer" onClick={stop}>Maps ↗</a>
+            {onBucket && <button type="button" className={'pbtn ' + (p.bucket ? 'pbtn--bucket-on' : 'pbtn--bucket')} aria-pressed={!!p.bucket}
+              onClick={(e) => { stop(e); onBucket(); }}>{p.bucket ? '✓ On bucket list' : '+ Bucket list'}</button>}
           </span>
         </span>
       </div>
@@ -47,12 +49,14 @@ function PlaceCard({ p, on, onSelect }: { p: Place; on: boolean; onSelect: () =>
 }
 
 /** Option A: places list beside the map on desktop; a sheet under the map on phones. */
-export default function PlaceList({ places, selectedId, onSelect, listRef, header, lockedCount = 0, onLocked }: {
+export default function PlaceList({ places, selectedId, onSelect, listRef, header, lockedCount = 0, onLocked, onBucket }: {
   places: Place[]; selectedId?: string; onSelect: (id: string) => void; listRef: RefObject<HTMLDivElement>;
   /** Creator view: the Studio card above the places. */
   header?: ReactNode;
   /** Buyer's preview: how many places are locked (shown as one row under the free ones). */
   lockedCount?: number; onLocked?: () => void;
+  /** Add to or remove from the itinerary bucket list. */
+  onBucket?: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   return (
@@ -64,7 +68,7 @@ export default function PlaceList({ places, selectedId, onSelect, listRef, heade
       </button>
       {header}
       <ul className="plist__ul">
-        {places.map((p) => <PlaceCard key={p.id} p={p} on={p.id === selectedId} onSelect={() => { onSelect(p.id); setExpanded(false); }} />)}
+        {places.map((p) => <PlaceCard key={p.id} p={p} on={p.id === selectedId} onSelect={() => { onSelect(p.id); setExpanded(false); }} onBucket={onBucket && (() => onBucket(p.id))} />)}
         {lockedCount > 0 && (
           <li><button className="plocked" onClick={onLocked}>
             <span className="plocked__ic"><Svg d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3" size={18} w={2.4} /></span>

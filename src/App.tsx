@@ -130,7 +130,9 @@ export default function App() {
   }, [places]);
 
   const [kidsOnly, setKidsOnly] = useState(false);
-  const visible = places.filter((p) => (!cats.length || cats.includes(p.category)) && (!kidsOnly || p.kids));
+  const [bucketOnly, setBucketOnly] = useState(false);
+  const visible = places.filter((p) => (!cats.length || cats.includes(p.category)) && (!kidsOnly || p.kids) && (!bucketOnly || p.bucket));
+  const bucketCount = places.filter((p) => p.bucket).length;
   const selected = places.find((p) => p.id === selectedId);
   const cardsRef = useRef<HTMLDivElement>(null);
 
@@ -318,13 +320,17 @@ export default function App() {
           </button>
           {CATEGORIES.map((c) => (
             <button key={c.id} className={'cat' + (cats.includes(c.id) ? ' cat--on' : '')} onClick={() => { toggleCat(c.id); setTripId(undefined); }} aria-pressed={cats.includes(c.id)}>
-              <span className={'cat__icon cat__icon--solid' + (cats.length && !cats.includes(c.id) ? ' cat__icon--faded' : '')} style={{ background: c.color, color: '#fff', boxShadow: cats.includes(c.id) ? `0 0 0 3px #fff, 0 0 0 5px ${c.color}` : undefined }}><Icon d={c.icon} /></span>
+              <span className={'cat__icon cat__icon--solid' + (cats.length && !cats.includes(c.id) ? ' cat__icon--faded' : '')} style={{ background: c.color, color: '#fff', ['--cc' as string]: c.color, boxShadow: cats.includes(c.id) ? `0 0 0 3px #fff, 0 0 0 5px ${c.color}` : undefined }}><Icon d={c.icon} /></span>
               {c.label} <span className="cat__n">{counts[c.id] ?? 0}</span>
             </button>
           ))}
           <button className={'cat' + (kidsOnly ? ' cat--on' : '')} onClick={() => { setKidsOnly((k) => !k); setTripId(undefined); }} aria-pressed={kidsOnly}>
             <span className="cat__icon cat__icon--solid cat__icon--kids" style={{ boxShadow: kidsOnly ? `0 0 0 3px #fff, 0 0 0 5px ${KIDS.color}` : undefined }}>{KIDS.text}</span>
             Kids friendly <span className="cat__n">{places.filter((p) => p.kids).length}</span>
+          </button>
+          <button className={'cat' + (bucketOnly ? ' cat--on' : '')} onClick={() => { setBucketOnly((k) => !k); setTripId(undefined); }} aria-pressed={bucketOnly}>
+            <span className="cat__icon cat__icon--solid cat__icon--bucket"><Icon d="M6 3h12v18l-6-4-6 4z" /></span>
+            Bucket list <span className="cat__n">{bucketCount}</span>
           </button>
         </nav>
       </header>
@@ -366,13 +372,14 @@ export default function App() {
           <div className="fabs">
             {trips.length > 0 && <button className="fab fab--light" onClick={() => setTripsOpen(true)}>My trips ({trips.length})</button>}
             <button className="fab" onClick={() => setPanel('plan')} disabled={!places.length}>
-              Plan trip from {places.length} places
+              {bucketCount ? `Plan trip from your bucket list (${bucketCount})` : `Plan trip from ${places.length} places`}
             </button>
           </div>
         )}
 
         {!plan && !pending && !batch && !hlOpen && (visible.length > 0 || creator) && (
           <PlaceList places={buyerView ? visible.filter((p) => free.has(p.id)) : visible} selectedId={selectedId} onSelect={select} listRef={cardsRef}
+            onBucket={buyerView || creator ? undefined : (id) => setPlaces((ps) => ps.map((p) => (p.id === id ? { ...p, bucket: !p.bucket } : p)))}
             lockedCount={buyerView ? visible.filter((p) => !free.has(p.id)).length : 0} onLocked={() => { setSelectedId(undefined); setLockedOpen(true); }}
             header={creator && !buyerView ? (
               <Studio maps={modeMaps} currentId={current.id} onOpen={switchMap} onNewHighlight={startHighlight}
@@ -384,10 +391,12 @@ export default function App() {
 
         {panel === 'plan' && !plan && (
           <PlanForm
-            count={places.length}
+            places={places}
             onCancel={() => setPanel('none')}
-            onPlan={(o) => {
-              const r0 = planTrip(places, o);
+            onPlan={(o, fromBucket) => {
+              // Bucket list: plan from those places, and keep saved hotels available for the nights.
+              const pool = fromBucket ? places.filter((p) => p.bucket || p.category === 'stay') : places;
+              const r0 = planTrip(pool, o);
               const r = { ...r0, days: r0.days.map((d) => ({ ...d, places: arrangeMeals(d.places) })) };
               const t: SavedTrip = {
                 id: uid(), createdAt: new Date().toISOString(), maxDriveHours: o.maxDriveHours,
@@ -469,14 +478,39 @@ export default function App() {
   );
 }
 
-function PlanForm({ count, onPlan, onCancel }: { count: number; onPlan: (o: PlanOptions) => void; onCancel: () => void }) {
+function PlanForm({ places, onPlan, onCancel }: { places: Place[]; onPlan: (o: PlanOptions, fromBucket: boolean) => void; onCancel: () => void }) {
+  const bucket = places.filter((p) => p.bucket);
+  const [fromBucket, setFromBucket] = useState(bucket.length > 0);
+  const count = fromBucket ? bucket.length : places.length;
   const [nights, setNights] = useState(3);
   const [drive, setDrive] = useState(2);
   const [pace, setPace] = useState<PlanOptions['pace']>('balanced');
   const [onlyMustSee, setOnlyMustSee] = useState(false);
   return (
     <div className="sheet" role="dialog" aria-label="Plan a trip">
-      <h2>Plan a trip from {count} places</h2>
+      <h2>Plan a trip from {count} {fromBucket ? 'bucket list ' : ''}places</h2>
+      {bucket.length > 0 ? (
+        <>
+          <div className="bucket__from" role="radiogroup" aria-label="Plan from">
+            <label><input type="radio" checked={fromBucket} onChange={() => setFromBucket(true)} /> Bucket list ({bucket.length})</label>
+            <label><input type="radio" checked={!fromBucket} onChange={() => setFromBucket(false)} /> All places ({places.length})</label>
+          </div>
+          {fromBucket && (
+            <div className="bucket">
+              {bucket.map((p) => {
+                const c = categoryById(p.category);
+                return (
+                  <div key={p.id} className="bucket__row">
+                    <span className="bucket__dot" style={{ background: c.color }}><Icon d={c.icon} /></span>
+                    {p.name}
+                    <span className={'bucket__tag' + (p.mustSee ? ' bucket__tag--must' : '')}>{p.category === 'stay' ? 'Hotel' : p.mustSee ? 'Must do' : p.ifTime ? 'If you have time' : c.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : <p className="muted small">Tip: tap "+ Bucket list" on places in the list to plan from just those.</p>}
       <div className="grid2">
         <label className="field">Nights
           <input type="number" min={0} max={30} value={nights} onChange={(e) => setNights(Math.max(0, Number(e.target.value)))} />
@@ -496,7 +530,7 @@ function PlanForm({ count, onPlan, onCancel }: { count: number; onPlan: (o: Plan
       <label className="check"><input type="checkbox" checked={onlyMustSee} onChange={(e) => setOnlyMustSee(e.target.checked)} /> Only must-do places</label>
       <div className="row">
         <button className="btn btn--ghost" onClick={onCancel}>Cancel</button>
-        <button className="btn btn--primary" onClick={() => onPlan({ nights, maxDriveHours: drive, pace, onlyMustSee })}>Build itinerary</button>
+        <button className="btn btn--primary" onClick={() => onPlan({ nights, maxDriveHours: drive, pace, onlyMustSee }, fromBucket && bucket.length > 0)}>Build itinerary</button>
       </div>
     </div>
   );

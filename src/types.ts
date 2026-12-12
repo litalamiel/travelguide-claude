@@ -13,6 +13,8 @@ export interface Place {
   mustSee?: boolean;
   /** "If you have time": only added to a day that has room and passes nearby. */
   ifTime?: boolean;
+  /** On the itinerary bucket list: Build itinerary plans from these when there are any. */
+  bucket?: boolean;
   /** Kids friendly, on top of the category. */
   kids?: boolean;
   source: 'search' | 'reel' | 'sample';
