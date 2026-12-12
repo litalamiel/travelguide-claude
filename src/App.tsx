@@ -340,7 +340,13 @@ export default function App() {
           lockMode={buyerView ? 'preview' : creator && current.listing ? 'creator' : undefined} freeSet={buyerView || (creator && current.listing) ? free : undefined}
           onLocked={() => { setSelectedId(undefined); setLockedOpen(true); }} creatorBadge={buyerView ? badge : undefined} fitKey={fitKey} selectedId={selectedId} onSelect={select} onCenterChange={setCenter} plan={plan} activeDay={activeDay} flyTo={flyTo}
           preview={pending} onPreviewMove={(lat, lng) => setPending((p) => (p ? { ...p, lat, lng } : p))}
-          bulk={batch ? bulkPins : undefined} bulkFocus={bulkFocus} onBulkSelect={setBulkFocus} />
+          bulk={batch ? bulkPins : undefined} bulkFocus={bulkFocus} onBulkSelect={setBulkFocus}
+          onBulkMove={(key, lat, lng) => bulkReader.setPlaces((ps) => ps.map((p) => {
+            if (p.key !== key) return p;
+            const m = p.matches[p.choice];
+            const moved = { ...m, lat, lng, address: m.address.replace(/ · pin moved$/, '') + ' · pin moved' };
+            return { ...p, matches: p.matches.map((x, i) => (i === p.choice ? moved : x)), sure: true, keep: true, far: false, firstGuess: p.firstGuess ?? m };
+          }))} />
         {sentElsewhere && <div className="toast" role="status">Sent the reels to your other Travel Maps tab. You can close this one.</div>}
         {batch && (
           <BulkReview batch={batch} reels={bulkReader.reels} places={bulkReader.places} setPlaces={bulkReader.setPlaces} setReels={bulkReader.setReels}

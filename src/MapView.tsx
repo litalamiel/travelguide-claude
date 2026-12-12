@@ -40,6 +40,8 @@ interface Props {
   bulk?: { key: string; lat: number; lng: number; category: CategoryId; sure: boolean; keep: boolean; name: string }[];
   bulkFocus?: string;
   onBulkSelect?: (key: string) => void;
+  /** The open reel's pin can be dragged to fix its spot. */
+  onBulkMove?: (key: string, lat: number, lng: number) => void;
   /** Selling: 'preview' = buyer's preview (locked places are dark lock pins), 'creator' = small lock badge on paid places. */
   lockMode?: 'preview' | 'creator';
   freeSet?: Set<string>;
@@ -63,12 +65,14 @@ function mainCluster<T extends { lat: number; lng: number }>(pts: T[]): T[] {
 
 const TAG_ZOOM = 9;
 
-export default function MapView({ places, selectedId, onSelect, onCenterChange, plan, activeDay, flyTo, preview, onPreviewMove, bulk, bulkFocus, onBulkSelect, lockMode, freeSet, onLocked, creatorBadge, fitKey }: Props) {
+export default function MapView({ places, selectedId, onSelect, onCenterChange, plan, activeDay, flyTo, preview, onPreviewMove, bulk, bulkFocus, onBulkSelect, onBulkMove, lockMode, freeSet, onLocked, creatorBadge, fitKey }: Props) {
   const lockedRef = useRef(onLocked);
   lockedRef.current = onLocked;
   const bulkMarkers = useRef<maplibregl.Marker[]>([]);
   const bulkSelect = useRef(onBulkSelect);
   bulkSelect.current = onBulkSelect;
+  const bulkMove = useRef(onBulkMove);
+  bulkMove.current = onBulkMove;
   const previewMarker = useRef<maplibregl.Marker>();
   const moveRef = useRef(onPreviewMove);
   moveRef.current = onPreviewMove;
@@ -206,7 +210,10 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
       btn.setAttribute('aria-label', `${b.name}, ${c.label}${b.sure ? '' : ', needs a pick'}`);
       btn.innerHTML = `<span class="pin__shape" style="background:${b.sure || b.keep ? c.color : '#fff'};${b.sure || b.keep ? '' : `border-color:${c.color}`}"></span><span class="pin__inner"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${b.sure || b.keep ? '#fff' : c.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${c.icon}"/></svg></span>`;
       btn.addEventListener('click', (e) => { e.stopPropagation(); bulkSelect.current?.(b.key); });
-      return new maplibregl.Marker({ element: btn, anchor: 'bottom' }).setLngLat([b.lng, b.lat]).addTo(m);
+      const drag = b.key === bulkFocus && !!bulkMove.current;
+      const mk = new maplibregl.Marker({ element: btn, anchor: 'bottom', draggable: drag }).setLngLat([b.lng, b.lat]).addTo(m);
+      if (drag) mk.on('dragend', () => { const ll = mk.getLngLat(); bulkMove.current?.(b.key, ll.lat, ll.lng); });
+      return mk;
     });
   }, [bulk, bulkFocus]);
 
