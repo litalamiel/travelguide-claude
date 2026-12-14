@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import maplibregl from 'maplibre-gl';
 import type { CategoryId, DayPlan, PendingPlace, Place } from './types';
 import { KIDS, STAR, categoryById } from './categories';
-import { km } from './planner';
 
 // Free OpenStreetMap vector tiles from OpenFreeMap — no API key, live and zoomable.
 // To switch to Google Maps later, replace this component (see README).
@@ -51,15 +50,6 @@ interface Props {
 }
 
 /** The pins worth framing: drops far-away outliers (e.g. one pin in another country) when most pins are close together. */
-function mainCluster<T extends { lat: number; lng: number }>(pts: T[]): T[] {
-  if (pts.length < 4) return pts;
-  const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
-  const c = { lat: med(pts.map((p) => p.lat)), lng: med(pts.map((p) => p.lng)) };
-  const d = pts.map((p) => km(c, p));
-  const limit = Math.max(med(d) * 4, 30);
-  const kept = pts.filter((_, i) => d[i] <= limit);
-  return kept.length >= pts.length * 0.75 ? kept : pts;
-}
 
 const TAG_ZOOM = 9;
 
@@ -76,6 +66,9 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
   const map = useRef<maplibregl.Map>();
   const markers = useRef<maplibregl.Marker[]>([]);
   const loaded = useRef(false);
+  // Last fit-all-pins, redone if the map's size changes right after (e.g. the places list appears).
+  const fitRef = useRef<() => void>();
+  const fitAt = useRef(0);
 
   useEffect(() => {
     if (!el.current) return;
@@ -106,7 +99,10 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
     let size = '';
     const ro = new ResizeObserver(() => {
       const c = m.getContainer(); const now = `${c.clientWidth}x${c.clientHeight}`;
-      if (now !== size) { const first = !size; size = now; if (!first) m.resize(); }
+      if (now !== size) {
+        const first = !size; size = now;
+        if (!first) { m.resize(); if (Date.now() - fitAt.current < 2000) fitRef.current?.(); }
+      }
     });
     if (el.current) ro.observe(el.current);
     return () => { ro.disconnect(); m.remove(); };
@@ -188,9 +184,19 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
     const m = map.current;
     if (!m || !fitKey || !places.length) return;
     const b = new maplibregl.LngLatBounds();
-    mainCluster(places).forEach((p) => b.extend([p.lng, p.lat]));
-    const phone = window.innerWidth <= 720;
-    m.fitBounds(b, { padding: phone ? { top: 90, bottom: Math.round(window.innerHeight * 0.45), left: 40, right: 40 } : { top: 90, bottom: 60, left: 70, right: 80 }, maxZoom: 14, duration: 0 });
+    // Every pin, so the zoom level depends on how spread out the map's pins are.
+    places.forEach((p) => b.extend([p.lng, p.lat]));
+    fitRef.current = () => {
+      const c = m.getContainer();
+      const phone = window.innerWidth <= 720;
+      // Padding leaves room for the pin heads and tags, and on phones for the places sheet; capped so a small map still has room.
+      const pad = phone
+        ? { top: 70, bottom: Math.min(Math.round(window.innerHeight * 0.42), c.clientHeight - 140), left: 66, right: 36 }
+        : { top: 70, bottom: 90, left: 80, right: 60 };
+      m.fitBounds(b, { padding: pad, maxZoom: 15, duration: 0 });
+    };
+    fitAt.current = Date.now();
+    fitRef.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
 

@@ -49,8 +49,6 @@ export default function App() {
   const [hlOpen, setHlOpen] = useState(false);
   const [fitKey, setFitKey] = useState(0);
   const fitAll = () => setTimeout(() => setFitKey(Date.now()), 50);
-  // Open on the area with the current map's pins.
-  useEffect(() => { fitAll(); }, []);
   // Several categories can be on at once; none selected means show everything.
   const [cats, setCats] = useState<CategoryId[]>([]);
   const toggleCat = (id: CategoryId) => setCats((cs) => (cs.includes(id) ? cs.filter((c) => c !== id) : [...cs, id]));
@@ -75,7 +73,7 @@ export default function App() {
   useEffect(() => setStorageWarning(!saveMaps(maps)), [maps]);
 
   const switchMap = (id: string) => {
-    setMapId(id); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setCats([]); setMapsOpen(false);
+    setMapId(id); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setCats([]); setKidsOnly(false); setBucketOnly(false); setMapsOpen(false);
     const m = maps.find((x) => x.id === id);
     // Show the area with this map's pins.
     if (m?.places.length) fitAll();
@@ -264,6 +262,8 @@ export default function App() {
   const update = (id: string, patch: Partial<Place>) => setPlaces((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const remove = (id: string) => { setPlaces((ps) => ps.filter((p) => p.id !== id)); setSelectedId(undefined); setTripId(undefined); };
 
+  // Whenever the set of pins changes (open the app, switch map, filter, open or close a trip), zoom to fit them all.
+  useEffect(() => { fitAll(); }, [mapId, cats, kidsOnly, bucketOnly, tripId, buyerView]);
   const mapPlaces = plan
     ? [...plan.flatMap((d) => d.places), ...plan.map((d) => d.stay).filter((h, i, a): h is Place => !!h && a.indexOf(h) === i)]
     : visible;
