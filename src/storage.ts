@@ -10,6 +10,11 @@ export function newMap(name: string, places: Place[] = []): TripMap {
   return { id: newId(), name, places, createdAt: new Date().toISOString() };
 }
 
+/** Has this browser saved any maps yet? */
+export function hasSavedMaps(): boolean {
+  try { return !!(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY)); } catch { return false; }
+}
+
 export function loadMaps(): TripMap[] {
   try {
     const raw = localStorage.getItem(KEY);
