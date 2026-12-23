@@ -234,7 +234,7 @@ const nameHas = (name: string, words: string) => { const k = keyWords(words); re
 /** Whole-word match ("Hotel Neuhaus") ranks above a longer word that contains it ("Neuhaushof"). */
 const wholeWord = (name: string, words: string) => keyWords(words).every((w) => new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, 'u').test(norm(name)));
 
-const distKm = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+export const distKm = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
   const r = Math.PI / 180;
   const x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r);
   const y = (b.lat - a.lat) * r;
@@ -280,6 +280,9 @@ export const countryOf = (area?: string) => {
 const withoutCountry = (area?: string) => area?.split(/,\s*/).filter((x) => !COUNTRIES[norm(x).trim()]).join(', ') || undefined;
 
 /** How much of the caption name appears in a map name, weighted by word length (long, distinctive words count more). */
+/** The map name is the caption's name, give or take a generic word ("Gentry Market" = "The Gentry Market"). */
+export const sameName = (name: string, query: string) => nameScore(name, query) === 1 && nameScore(query, name) >= 0.6;
+
 function nameScore(name: string, query: string) {
   const k = keyWords(query);
   if (!k.length) return 0;

@@ -378,7 +378,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bcard__caption--short { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .bcard__opts { display: flex; flex-direction: column; gap: 6px; }
 .bcard__cats { display: flex; flex-wrap: wrap; gap: 6px; }
-.linkbtn { align-self: flex-start; border: none; background: none; padding: 0; color: var(--accent); font-weight: 700; font-size: 13px; cursor: pointer; }
+.linkbtn { align-self: flex-start; border: none; background: none; padding: 0; color: var(--accent); font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .pillbtn { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 36px; }
 .pillbtn--on { background: var(--ink); color: #fff; border-color: var(--ink); }
 @media (max-width: 720px) {
@@ -843,3 +843,16 @@ select,input,textarea{border-radius:0!important}
 .bucket__from{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 12px;font-size:13px}
 .bucket__from label{display:flex;gap:6px;align-items:center}
 .bucket__dot svg{width:13px;height:13px;stroke-width:2.6}
+
+/* Location row on the reel card (edit the found place) */
+.bcard__locwrap { margin: 10px 0 4px; }
+.bloc { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); background: var(--bg, #F8F6F1); padding: 9px 11px; }
+.bloc__text { flex: 1; min-width: 0; }
+.bloc__text strong { display: block; font-size: 14px; }
+.bloc__text small { display: block; color: var(--muted); font-size: 12px; }
+.bloc__edit { border: 1px solid var(--ink); background: #fff; color: var(--ink); padding: 7px 12px; font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; border-radius: 0; flex-shrink: 0; }
+.bloc__edit:hover { background: var(--ink); color: #fff; }
+.bcard__hint { margin-top: 5px; }
+.bcard__searchrow { display: flex; gap: 6px; align-items: stretch; }
+.bcard__searchrow .bcard__input { flex: 1; min-width: 0; }
+.bcard__x { border: 1px solid var(--line); background: #fff; padding: 0 12px; cursor: pointer; font: inherit; color: var(--muted); }

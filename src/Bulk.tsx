@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES, categoryById } from './categories';
 import { Carousel } from './Place';
 import { englishFor, keyFrames } from './reel';
-import { analyzeCaption, countryOf, findCaptionPlace, searchPlaces, type SearchResult } from './geocode';
+import { analyzeCaption, countryOf, distKm, findCaptionPlace, sameName, searchPlaces, type SearchResult } from './geocode';
 import { fileToDataUrl } from './photos';
 import type { CategoryId, Place } from './types';
 import { smartGuess, teach, type LessonDraft } from './learn';
@@ -80,6 +80,10 @@ export interface BulkPlace {
   captionEn?: string;
   /** The user searched the map for this reel's place themselves. */
   manual?: boolean;
+  /** Far from the rest of the collection and no namesake nearby: the user should check it. */
+  far?: boolean;
+  /** What the app first suggested, kept for the learning memory when the user changes the place. */
+  firstGuess?: SearchResult;
   /** The user's notes about the place. */
   note?: string;
   /** Photos the user chose (reel images, key frames, their own). Unset: all the reel's images and frames. */
@@ -109,6 +113,14 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
       const [top] = [...countries.entries()].sort((a, b) => b[1] - a[1]);
       return top && top[1] >= 2 ? top[0] : undefined;
     };
+    // Where the collection is: most saved reels are about one area (LA, Tyrol…). The clear matches show it,
+    // so searches lean there and a lone match far away ("Gentry Market" in Iowa for an LA list) is checked again.
+    const anchors: SearchResult[] = [];
+    const home = () => homeOf(anchors);
+    const nearNow = () => home()?.center ?? nearRef.current;
+    const read: { key: string; caption: string }[] = [];
+    // Every place this reader found, for the final check (the user's later edits are respected there).
+    const mine: BulkPlace[] = [];
     const readOne = async (code: string) => {
       patch(code, { status: 'reading' });
       try {
@@ -118,7 +130,7 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
         if (!r.ok || !data.caption) { patch(code, { status: 'failed' }); return; }
         const found: BulkPlace[] = [];
         // The learned guess first: a reel people already confirmed, or Claude's reading.
-        const smart = await smartGuess({ code, caption: data.caption, author: data.author, images: data.images ?? [] }, nearRef.current, search).catch(() => undefined);
+        const smart = await smartGuess({ code, caption: data.caption, author: data.author, images: data.images ?? [] }, nearNow(), search).catch(() => undefined);
         if (stop) return;
         const english = await englishFor(data.caption);
         const ai = smart?.ai;
@@ -129,7 +141,7 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
           // A collection named after a country ("austria") keeps matches in that country.
           const p = !countryOf(p0.area) && batchCountry ? { ...p0, area: [p0.area, batch.name].filter(Boolean).join(', ') } : p0;
           try {
-            const f = await search(() => findCaptionPlace(p, nearRef.current));
+            const f = await search(() => findCaptionPlace(p, nearNow()));
             if (stop) return;
             let results = f.results;
             // Otherwise, unsure matches prefer the country most of the collection's clear matches are in.
@@ -138,6 +150,9 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
               const inMain = results.filter((r) => r.cc === main);
               results = inMain.length ? inMain : results;
             }
+            // Options to pick from: the ones near the rest of the collection first.
+            const h = home();
+            if (!f.confident && h) results = [...results].sort((a, b) => distKm(a, h.center) - distKm(b, h.center));
             if (f.confident && results[0]?.cc) countries.set(results[0].cc, (countries.get(results[0].cc) ?? 0) + 1);
             if (results.length) {
               found.push({ key: `${code}:${p.query}`, code, phrase: p.query, matches: results.slice(0, f.confident ? 1 : 3), choice: 0, sure: f.confident, keep: f.confident, weak: p.from === 'name' || p.from === 'hashtag', method: 'rules', ai, captionEn: english });
@@ -152,6 +167,9 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
         if (found.length && found.every((f) => f.weak)) { const first = found.find((f) => f.sure); if (first) found.splice(0, found.length, first); }
         else if (found.some((f) => f.sure)) found.splice(0, found.length, ...found.filter((f) => f.sure || !f.weak));
         patch(code, { status: found.length ? 'done' : 'none', data });
+        found.filter((f) => f.sure).forEach((f) => anchors.push(f.matches[0]));
+        found.forEach((f) => read.push({ key: f.key, caption: data.caption ?? '' }));
+        mine.push(...found);
         // The same place from two reels is kept once.
         const near = (a: SearchResult, b: SearchResult) => Math.abs(a.lat - b.lat) < 0.003 && Math.abs(a.lng - b.lng) < 0.004;
         setPlaces((ps) => [...ps, ...found.filter((f, i) => !ps.some((q) => near(q.matches[q.choice], f.matches[0])) && !found.slice(0, i).some((q) => near(q.matches[0], f.matches[0])))]);
@@ -159,12 +177,58 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
         if (!stop) patch(code, { status: 'failed' });
       }
     };
+    // When every reel is read: a clear match far from all the others is checked again near the collection's area.
+    const recheck = async () => {
+      const h = home();
+      if (!h || stop) return;
+      for (const p of mine) {
+        if (stop) return;
+        const m = p.matches[p.choice];
+        if (!p.sure || p.manual || p.method === 'memory' || !m || !isLoneOutlier(m, anchors, h)) continue;
+        // The caption names that far town itself ("…in New Hampton"): it's right.
+        const caption = read.find((r) => r.key === p.key)?.caption ?? '';
+        const town = m.address.split(',').map((x) => x.trim()).filter((x) => x.length > 2 && !/\d/.test(x));
+        if (town.some((t) => caption.toLowerCase().includes(t.toLowerCase()))) continue;
+        let nearby: SearchResult[] = [];
+        try {
+          nearby = (await search(() => searchPlaces(p.phrase, h.center, [], 10)))
+            .filter((r) => sameName(r.name, p.phrase) && distKm(r, h.center) <= REGION_KM)
+            .sort((a, b) => distKm(a, h.center) - distKm(b, h.center));
+        } catch { /* keep it as found */ }
+        if (stop) return;
+        const fix: Partial<BulkPlace> = nearby.length
+          ? { matches: [...nearby.slice(0, 2).map((r) => ({ ...r, category: p.category ?? m.category })), m], choice: 0, sure: nearby.length === 1, keep: nearby.length === 1, firstGuess: m }
+          : { sure: false, keep: false, far: true };
+        setPlaces((ps) => ps.map((q) => (q.key === p.key && !q.manual && q.matches[q.choice] === m ? { ...q, ...fix } : q)));
+      }
+    };
     const queue = [...batch.codes];
     const worker = async () => { while (!stop && queue.length) await readOne(queue.shift()!); };
-    worker(); worker();
+    Promise.all([worker(), worker()]).then(recheck).catch(() => {});
     return () => { stop = true; };
   }, [batch]);
   return { reels, places, setPlaces, setReels };
+}
+
+const REGION_KM = 300;
+/** The area most of the clear matches are in: at least 3 of them, and at least 60% within 300 km of each other. */
+export function homeOf(anchors: SearchResult[]): { center: { lat: number; lng: number }; members: SearchResult[] } | undefined {
+  if (anchors.length < 3) return undefined;
+  let best: SearchResult[] = [];
+  for (const a of anchors) {
+    const close = anchors.filter((b) => distKm(a, b) <= REGION_KM);
+    if (close.length > best.length) best = close;
+  }
+  if (best.length < 3 || best.length < anchors.length * 0.6) return undefined;
+  const lat = best.reduce((s, x) => s + x.lat, 0) / best.length;
+  const lng = best.reduce((s, x) => s + x.lng, 0) / best.length;
+  return { center: { lat, lng }, members: best };
+}
+/** Far from the collection's area and with no other clear match near it (a second trip area has company). */
+export function isLoneOutlier(m: SearchResult, anchors: SearchResult[], h: { center: { lat: number; lng: number } }) {
+  if (distKm(m, h.center) <= REGION_KM) return false;
+  const company = anchors.filter((a) => a !== m && distKm(a, m) <= REGION_KM).length;
+  return company === 0;
 }
 
 /** Send every reviewed place to the learning memory: kept ones with what the user chose, the rest as turned down. */
@@ -174,7 +238,7 @@ export function teachBulk(places: BulkPlace[], reels: BulkReel[]) {
     const m = p.matches[p.choice];
     const draft: LessonDraft = {
       shortcode: p.code, author: d.author, caption: d.caption, captionEn: p.captionEn, cover: d.images?.[0],
-      method: p.manual ? 'none' : p.method ?? 'rules', guess: p.manual ? undefined : p.matches[0], ai: p.ai, flow: 'bulk',
+      method: p.manual && !p.firstGuess ? 'none' : p.method ?? 'rules', guess: p.firstGuess ?? (p.manual ? undefined : p.matches[0]), ai: p.ai, flow: 'bulk',
     };
     teach(draft, p.keep && m ? { ...m, category: p.category ?? m.category } : undefined);
   }
@@ -293,6 +357,9 @@ export function BulkReview({ batch, reels, places, setPlaces, setReels, focus, o
   const listRef = useRef<HTMLDivElement>(null);
   const set = (key: string, patch: Partial<BulkPlace>) => setPlaces((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p)));
   const open = places.find((p) => p.key === focus);
+  // Searches on the card lean towards the collection's area (an LA list finds the LA "Gentry Market").
+  const homeCenter = homeOf(places.filter((p) => p.sure).map((p) => p.matches[p.choice]))?.center;
+  const searchNear = homeCenter ?? near;
 
   useEffect(() => {
     if (focus) listRef.current?.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -328,6 +395,8 @@ export function BulkReview({ batch, reels, places, setPlaces, setReels, focus, o
                     <small>{c.label} · {m.address || p.phrase}</small>
                     {p.manual
                       ? <span className="bchip bchip--me">Added by you</span>
+                      : p.far
+                      ? <span className="bchip bchip--ask">Check location · far from the rest</span>
                       : p.sure || p.matches.length === 1
                       ? <span className="bchip bchip--ok">Clear match</span>
                       : <span className="bchip bchip--ask">{p.keep ? 'Picked' : 'Pick one'} · {p.matches.length} options</span>}
@@ -374,11 +443,11 @@ export function BulkReview({ batch, reels, places, setPlaces, setReels, focus, o
         </div>
       </aside>
       {open && (
-        <ReelCard key={open.key} place={open} reel={reels.find((r) => r.code === open.code)} setReels={setReels} near={near}
+        <ReelCard key={open.key} place={open} reel={reels.find((r) => r.code === open.code)} setReels={setReels} near={searchNear}
           onChange={(patch) => set(open.key, patch)} onFocus={() => onFocus(open.key)} onClose={() => onFocus(undefined)} />
       )}
       {openReel && (
-        <ReelCard key={`add:${openReel.code}`} reel={openReel} setReels={setReels} near={near} onClose={() => onFocus(undefined)}
+        <ReelCard key={`add:${openReel.code}`} reel={openReel} setReels={setReels} near={searchNear} onClose={() => onFocus(undefined)}
           onCreate={(p) => { setPlaces((ps) => [...ps, p]); onFocus(p.key); }} />
       )}
     </>
@@ -457,7 +526,7 @@ function ReelCard({ place, reel, setReels, onChange, onFocus, onClose, onCreate,
   const pick = (r: SearchResult) => {
     const category = place?.category ?? draft.category ?? r.category;
     if (place) {
-      onChange?.({ matches: [r], choice: 0, sure: true, keep: true, manual: true, category });
+      onChange?.({ matches: [r], choice: 0, sure: true, keep: true, manual: true, far: false, category, firstGuess: place.firstGuess ?? (place.manual ? undefined : place.matches[place.choice]) });
       onFocus?.();
     } else if (reel) {
       onCreate?.({ key: `${reel.code}:manual`, code: reel.code, phrase: r.name, matches: [r], choice: 0, sure: true, keep: true, manual: true, method: 'none', category, note: draft.note, photos: draft.photos });
@@ -480,10 +549,45 @@ function ReelCard({ place, reel, setReels, onChange, onFocus, onClose, onCreate,
         {m ? (
           <div className="bcard__title">
             <CatIcon id={cat} size={36} />
-            <div><strong>{m.name}</strong><div className="muted small">{categoryById(cat).label} · {m.address}</div></div>
+            <div><strong>{m.name}</strong><div className="muted small">{categoryById(cat).label}</div></div>
           </div>
         ) : (
           <p className="small bcard__lead"><strong>We couldn’t find a place in this reel’s caption.</strong> <span className="muted">Add it yourself below.</span></p>
+        )}
+        {searching ? (
+          <div className="bcard__find">
+            <label className="bcard__label" htmlFor={`find-${title}`}>{place ? 'Location' : 'Where is it?'}</label>
+            <div className="bcard__searchrow">
+              <input id={`find-${title}`} className="bcard__input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a place, e.g. Gentry Market Malibu" autoFocus />
+              {place && <button className="bcard__x" aria-label="Cancel editing the location" onClick={() => { setSearching(false); setQ(''); }}>✕</button>}
+            </div>
+            {busy && <div className="muted small">Searching the map…</div>}
+            {err && <div className="warn small">{err}</div>}
+            {results.length > 0 && (
+              <div className="bcard__results" role="listbox" aria-label="Places on the map">
+                {results.map((r, i) => (
+                  <button key={i} role="option" aria-selected={false} onClick={() => pick(r)}>
+                    <strong>{r.name}</strong><small>{categoryById(r.category).label} · {r.address}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            {q.trim().length >= 3 && !busy && !err && !results.length && <div className="muted small">Nothing on the map with that name. Try a shorter name or add the town.</div>}
+            {place && <div className="muted small bcard__hint">Not listed? Drag the pin on the map to the right spot.</div>}
+          </div>
+        ) : m && (
+          <div className="bcard__locwrap">
+            <div className="bcard__label">Location</div>
+            <div className="bloc">
+              <div className="bloc__text">
+                <strong>{m.address.split(',')[0] || m.name}</strong>
+                <small>{m.address.split(',').slice(1).join(',').trim() || (place?.far ? 'Far from the rest of this collection' : '')}</small>
+              </div>
+              <button className="bloc__edit" onClick={() => setSearching(true)} aria-label={`Edit the location of ${m.name}`}>Edit</button>
+            </div>
+            {place?.far && <div className="warn small bcard__hint">This is far from the other places in this collection. Check it, or tap Edit.</div>}
+            <div className="muted small bcard__hint">You can also drag the pin on the map.</div>
+          </div>
         )}
         <div className="bcard__creator">
           {d.avatar ? <img src={d.avatar} alt="" /> : <span className="bcard__av" aria-hidden="true">{(d.author ?? '?')[0]?.toUpperCase()}</span>}
@@ -504,27 +608,6 @@ function ReelCard({ place, reel, setReels, onChange, onFocus, onClose, onCreate,
               </label>
             ))}
           </div>
-        )}
-        {searching ? (
-          <div className="bcard__find">
-            <label className="bcard__label" htmlFor={`find-${title}`}>{place ? 'Search for the right place' : 'Where is it?'}</label>
-            <input id={`find-${title}`} className="bcard__input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a place, e.g. Wildkogel Rodelbahn" autoFocus={!place} />
-            {busy && <div className="muted small">Searching the map…</div>}
-            {err && <div className="warn small">{err}</div>}
-            {results.length > 0 && (
-              <div className="bcard__results" role="listbox" aria-label="Places on the map">
-                {results.map((r, i) => (
-                  <button key={i} role="option" aria-selected={false} onClick={() => pick(r)}>
-                    <strong>{r.name}</strong><small>{categoryById(r.category).label} · {r.address}</small>
-                  </button>
-                ))}
-              </div>
-            )}
-            {q.trim().length >= 3 && !busy && !err && !results.length && <div className="muted small">Nothing on the map with that name. Try a shorter name or add the town.</div>}
-            {place && <button className="linkbtn" onClick={() => { setSearching(false); setQ(''); }}>Cancel</button>}
-          </div>
-        ) : (
-          <button className="linkbtn" onClick={() => setSearching(true)}>Not the right place? Search the map</button>
         )}
         <div className="bcard__label">Category</div>
         <div className="bcard__cats" role="group" aria-label="Category">
