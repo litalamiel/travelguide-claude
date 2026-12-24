@@ -19,12 +19,12 @@ export const CATEGORIES: Category[] = [
   { id: 'museums', label: 'Museums', color: '#B0446E', tint: '#f0e8ea', icon: 'M3 9l9-5 9 5M5 9v9M10 9v9M14 9v9M19 9v9M3 20h18' },
   { id: 'shopping', label: 'Shopping', color: '#5E6672', tint: '#e0e1e0', icon: 'M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0' },
   { id: 'experiences', label: 'Activity', color: '#E0742A', tint: '#f4ebe4', icon: 'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM15 7v10' },
-  { id: 'stay', label: 'Hotels', color: '#292E24', tint: '#e0e1e0', icon: 'M3 18V8M3 14h18v4M21 14v-3a3 3 0 0 0-3-3h-7v6M7 11a1.5 1.5 0 1 0 0 .01' },
+  { id: 'stay', label: 'Hotels', color: '#17293A', tint: '#e0e1e0', icon: 'M3 18V8M3 14h18v4M21 14v-3a3 3 0 0 0-3-3h-7v6M7 11a1.5 1.5 0 1 0 0 .01' },
 ];
 
 /** Kids friendly is a tag that can sit on a place of any category. */
 /** Shown as a "KIDS" text badge (Lital's pick 6), not an icon. */
-export const KIDS = { label: 'Kids friendly', text: 'KIDS', color: '#B0894C', ink: '#ffffff' };
+export const KIDS = { label: 'Kids friendly', text: 'KIDS', color: '#C98E1F', ink: '#ffffff' };
 export const STAR = 'M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z';
 
 export const categoryById = (id: CategoryId) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[3];

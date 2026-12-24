@@ -15,13 +15,13 @@ type Flags = Pick<Place, 'mustSee' | 'ifTime' | 'kids'>;
 export function PriorityControl({ value, onChange }: { value: Flags; onChange: (patch: Flags) => void }) {
   const cur = value.mustSee ? 'must' : value.ifTime ? 'time' : 'normal';
   const opts = [
-    { id: 'must', label: '★ Must do / see', patch: { mustSee: true, ifTime: false } },
+    { id: 'must', label: 'Must do', patch: { mustSee: true, ifTime: false } },
     { id: 'normal', label: 'Normal', patch: { mustSee: false, ifTime: false } },
     { id: 'time', label: 'If you have time', patch: { mustSee: false, ifTime: true } },
   ];
   return (
     <div className="prio">
-      <div className="field-label">In the itinerary</div>
+      <div className="field-label">In your plan</div>
       <div className="seg" role="radiogroup" aria-label="Priority in the itinerary">
         {opts.map((o) => (
           <button key={o.id} role="radio" aria-checked={cur === o.id} className={'seg__opt' + (cur === o.id ? ` seg__opt--${o.id}` : '')} onClick={() => onChange(o.patch)}>{o.label}</button>
@@ -37,7 +37,7 @@ export function PriorityControl({ value, onChange }: { value: Flags; onChange: (
 /** Small tags for priority and Kids friendly. */
 export function FlagTags({ place }: { place: Flags }) {
   return <>
-    {place.mustSee && <span className="tag tag--must">★ Must do</span>}
+    {place.mustSee && <span className="tag tag--must">Must do</span>}
     {place.ifTime && <span className="tag tag--time">If you have time</span>}
     {place.kids && <span className="tag tag--kids">Kids friendly</span>}
   </>;
@@ -96,7 +96,7 @@ export function CaptionBlock({ reel, onSave }: { reel: Reel; onSave: (patch: Par
     <div className="captionblock">
       {draft ? (
         <>
-          <div className="captionblock__banner">English translation from {langName(draft.lang)}. Check it, then save.</div>
+          <div className="captionblock__banner">Translated from {langName(draft.lang)}</div>
           <p className="detail__caption">{draft.text}</p>
           <div className="row">
             <button className="btn btn--small btn--primary" onClick={() => { onSave({ caption: draft.text, captionOriginal: caption, captionLang: draft.lang }); setDraft(undefined); }}>Save in English</button>
@@ -161,10 +161,10 @@ export function ConfirmPlace({ pending, onChange, onCancel, onAdd }: { pending: 
   const fromReel = pending.source === 'reel';
   return (
     <aside className="confirm" aria-label="Confirm the place">
-      <div className="confirm__eyebrow">IS THIS THE RIGHT PLACE?</div>
+      <div className="confirm__eyebrow">Is this the right place?</div>
       <h2>{pending.name}</h2>
       {pending.address && <p className="muted small">{pending.address}</p>}
-      <p className="muted small">Check the dashed pin on the map. Drag it if it's slightly off.</p>
+      <p className="muted small">Drag the pin if it’s a little off.</p>
       {fromReel && pending.reel && (
         <div className="reel-chip">From a reel{pending.reel.author ? ` by @${pending.reel.author}` : ''}</div>
       )}
@@ -179,7 +179,7 @@ export function ConfirmPlace({ pending, onChange, onCancel, onAdd }: { pending: 
         })}
         {!moreCats && <button className="chip" onClick={() => setMoreCats(true)}>More…</button>}
       </div>
-      <div className="field-label">{fromReel ? 'Photos from the reel and yours' : 'Your photos'}</div>
+      <div className="field-label">Photos</div>
       <PhotoPicker photos={pending.photos ?? []} onChange={(photos) => onChange({ ...pending, photos })} />
       <PriorityControl value={pending} onChange={(patch) => onChange({ ...pending, ...patch })} />
       <div className="row">
@@ -245,10 +245,10 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
       {place.source === 'reel' && <CreatorHeader reel={place.reel ?? {}} reelUrl={place.reelUrl} />}
       <h2 className="detail__title">{place.name}</h2>
       {place.source !== 'reel' && <div className="detail__source">
-        <span className="avatar" style={{ background: c.tint, color: c.color }}><Svg d={c.icon} /></span>
+        <span className="avatar" style={{ background: c.color, color: '#fff' }}><Svg d={c.icon} /></span>
         <span>
-          <strong>{place.source === 'sample' ? 'Sample place' : 'Added by you'}</strong>
-          <small>{c.label}{place.visited ? ' · Visited' : ''}</small>
+          <strong>{c.label}</strong>
+          {(place.address || place.visited) && <small>{[place.address, place.visited ? 'Visited' : ''].filter(Boolean).join(' · ')}</small>}
         </span>
       </div>}
       {place.source === 'reel' && (
@@ -262,8 +262,8 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
       {place.reel && <CaptionBlock reel={place.reel} onSave={(patch) => onUpdate({ reel: { ...place.reel, ...patch } })} />}
       {place.source !== 'reel' && (place.mustSee || place.ifTime || place.kids) && <div className="card__tags"><FlagTags place={place} /></div>}
       <PriorityControl value={place} onChange={(patch) => onUpdate(patch)} />
-      <label className="field">{place.source === 'reel' ? 'My notes about this reel' : 'My notes'}
-        <textarea rows={2} value={place.note ?? ''} onChange={(e) => onUpdate({ note: e.target.value })} placeholder={place.source === 'reel' ? 'e.g. order the octopus, go before sunset, book 2 weeks ahead' : 'e.g. go early, book ahead'} />
+      <label className="field">Notes
+        <textarea rows={2} value={place.note ?? ''} onChange={(e) => onUpdate({ note: e.target.value })} placeholder="e.g. go early, book ahead" />
       </label>
       {editing ? (
         <div className="detail__edit">

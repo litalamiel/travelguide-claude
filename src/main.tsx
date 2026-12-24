@@ -18,12 +18,14 @@ function startsOnLanding() {
 
 function Root() {
   const [landing, setLanding] = useState(startsOnLanding);
+  const [openStore, setOpenStore] = useState(false);
   const enter = (how: Entry) => {
     // Maps already saved in this browser are always kept.
     const saved = hasSavedMaps() ? loadMaps() : [];
     if (how === 'creator') {
       saveMode('creator');
-      if (!saved.some((m) => m.creator)) saveMaps([...saved, { ...newMap('My first map to sell'), creator: true }]);
+      setOpenStore(true);
+      if (!saved.some((m) => m.creator)) saveMaps([...saved, { ...newMap('My first map'), creator: true }]);
     } else if (!saved.length) {
       saveMode('traveler');
       if (how === 'new') saveMaps([newMap('My map')]);
@@ -31,7 +33,7 @@ function Root() {
     history.replaceState(null, '', window.location.pathname + window.location.search);
     setLanding(false);
   };
-  return landing ? <Landing onEnter={enter} /> : <Suspense fallback={null}><App /></Suspense>;
+  return landing ? <Landing onEnter={enter} /> : <Suspense fallback={null}><App openStore={openStore} /></Suspense>;
 }
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><Root /></React.StrictMode>);

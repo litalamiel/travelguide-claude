@@ -43,9 +43,9 @@ const A=${JSON.stringify(appOrigin)};
 if(!/(^|\\.)instagram\\.com$/.test(location.hostname)){alert('Open one of your saved collections on instagram.com, then click Send to Travel Maps.');return}
 if(window.__tmBusy)return;window.__tmBusy=1;
 const b=document.createElement('div');
-b.style.cssText='position:fixed;right:20px;top:20px;z-index:2147483647;width:300px;background:#fff;color:#1F2A24;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.3);padding:16px;border-top:5px solid #2B4436;font:14px/1.45 system-ui,sans-serif';
+b.style.cssText='position:fixed;right:20px;top:20px;z-index:2147483647;width:300px;background:#fff;color:#17293A;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.3);padding:16px;border-top:5px solid #17293A;font:14px/1.45 system-ui,sans-serif';
 document.body.appendChild(b);
-const s=h=>{b.innerHTML='<div style="display:flex;justify-content:space-between"><b style="font-size:15px">📍 Travel Maps</b><span id="tmx" style="cursor:pointer;color:#69726B">✕</span></div><div style="margin-top:8px">'+h+'</div>';b.querySelector('#tmx').onclick=()=>{b.remove();window.__tmBusy=0}};
+const s=h=>{b.innerHTML='<div style="display:flex;justify-content:space-between"><b style="font-size:15px">📍 Travel Maps</b><span id="tmx" style="cursor:pointer;color:#52646F">✕</span></div><div style="margin-top:8px">'+h+'</div>';b.querySelector('#tmx').onclick=()=>{b.remove();window.__tmBusy=0}};
 const c=new Set();
 const g=()=>document.querySelectorAll('a[href]').forEach(a=>{const m=a.getAttribute('href').match(/\\/(?:p|reels?|tv)\\/([\\w-]{5,})/);if(m)c.add(m[1])});
 let last=-1,still=0;
@@ -54,7 +54,7 @@ window.scrollTo(0,0);window.__tmBusy=0;
 let n=(location.pathname.match(/\\/saved\\/([^/]+)/)||[])[1]||'Saved reels';try{n=decodeURIComponent(n).replace(/[-_]+/g,' ')}catch(e){}
 if(!c.size){s('No reels found on this page. Open one of your saved collections on instagram.com and try again.');return}
 const u=A+'/#reels='+encodeURIComponent(JSON.stringify({c:n,l:[...c]}));
-s('Collected <b>'+c.size+' reels</b> from “'+n.replace(/</g,'')+'”.<a href="'+u+'" target="_blank" style="display:block;margin-top:12px;background:#2B4436;color:#fff;text-align:center;font-weight:700;border-radius:12px;padding:10px;text-decoration:none">Back to Travel Maps</a><div style="margin-top:6px;color:#69726B;font-size:12px">Nothing on Instagram is changed.</div>');
+s('Collected <b>'+c.size+' reels</b> from “'+n.replace(/</g,'')+'”.<a href="'+u+'" target="_blank" style="display:block;margin-top:12px;background:#17293A;color:#fff;text-align:center;font-weight:700;border-radius:12px;padding:10px;text-decoration:none">Back to Travel Maps</a><div style="margin-top:6px;color:#52646F;font-size:12px">Nothing on Instagram is changed.</div>');
 })()`;
   return 'javascript:' + encodeURIComponent(code.replace(/\n/g, ''));
 }
@@ -543,8 +543,8 @@ function ReelCard({ place, reel, setReels, onChange, onFocus, onClose, onCreate,
       <div className="bcard__media">
         {reelPhotos.length ? <Carousel key={reelPhotos.length} photos={reelPhotos} alt={`From the reel ${m ? `about ${m.name}` : ''}`} /> : <div className="bcard__nomedia muted small">No images from this reel</div>}
       </div>
-      {reel?.framesState === 'loading' && <p className="muted small bcard__pad">Taking key frames from the video…</p>}
-      {reel?.data && !d.video && <p className="muted small bcard__pad">Instagram didn’t share this reel’s video (usually because of licensed music), so only the cover is shown.</p>}
+      {reel?.framesState === 'loading' && <p className="muted small bcard__pad">Getting photos from the video…</p>}
+      {reel?.data && !d.video && <p className="muted small bcard__pad">Only the cover photo is available.</p>}
       <div className="bcard__body">
         {m ? (
           <div className="bcard__title">
@@ -552,13 +552,13 @@ function ReelCard({ place, reel, setReels, onChange, onFocus, onClose, onCreate,
             <div><strong>{m.name}</strong><div className="muted small">{categoryById(cat).label}</div></div>
           </div>
         ) : (
-          <p className="small bcard__lead"><strong>We couldn’t find a place in this reel’s caption.</strong> <span className="muted">Add it yourself below.</span></p>
+          <p className="small bcard__lead"><strong>We couldn’t find this place.</strong> <span className="muted">Search for it below.</span></p>
         )}
         {searching ? (
           <div className="bcard__find">
             <label className="bcard__label" htmlFor={`find-${title}`}>{place ? 'Location' : 'Where is it?'}</label>
             <div className="bcard__searchrow">
-              <input id={`find-${title}`} className="bcard__input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a place, e.g. Gentry Market Malibu" autoFocus />
+              <input id={`find-${title}`} className="bcard__input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a place" autoFocus />
               {place && <button className="bcard__x" aria-label="Cancel editing the location" onClick={() => { setSearching(false); setQ(''); }}>✕</button>}
             </div>
             {busy && <div className="muted small">Searching the map…</div>}
@@ -572,7 +572,7 @@ function ReelCard({ place, reel, setReels, onChange, onFocus, onClose, onCreate,
                 ))}
               </div>
             )}
-            {q.trim().length >= 3 && !busy && !err && !results.length && <div className="muted small">Nothing on the map with that name. Try a shorter name or add the town.</div>}
+            {q.trim().length >= 3 && !busy && !err && !results.length && <div className="muted small">No results. Try a shorter name or add the city.</div>}
             {place && <div className="muted small bcard__hint">Not listed? Drag the pin on the map to the right spot.</div>}
           </div>
         ) : m && (
@@ -632,7 +632,7 @@ function ReelCard({ place, reel, setReels, onChange, onFocus, onClose, onCreate,
           {chosen.length < 10 && <button className="bphoto bphoto--add" aria-label="Add your own photos" onClick={() => fileRef.current?.click()}>＋</button>}
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
         </div>
-        <div className="muted small">Tap the reel’s frames to choose them · ＋ adds your own</div>
+        <div className="muted small">Tap photos to choose them.</div>
         {place && <label className="check"><input type="checkbox" checked={place.keep} onChange={(e) => onChange?.({ keep: e.target.checked })} /> Add this place to the map</label>}
         {place?.manual && <button className="btn btn--primary bcard__done" onClick={onClose}>Done</button>}
       </div>
@@ -661,12 +661,12 @@ export function FindOnMap({ near, onPick, open: startOpen }: { near: { lat: numb
     return () => { live = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
-  if (!open) return <button className="linkbtn" onClick={() => setOpen(true)}>Not the right place? Search the map yourself</button>;
+  if (!open) return <button className="linkbtn" onClick={() => setOpen(true)}>Not the right place? Search the map</button>;
   return (
     <div className="bcard__find findmap">
-      {startOpen && <p className="small findmap__lead"><strong>We couldn’t find this reel’s place.</strong> <span className="muted">Add it yourself: search the map, then choose the category and photos on the next card.</span></p>}
+      {startOpen && <p className="small findmap__lead"><strong>We couldn’t find this place.</strong> <span className="muted">Search for it below.</span></p>}
       <label className="bcard__label" htmlFor="findmap-q">Where is it?</label>
-      <input id="findmap-q" className="bcard__input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a place, e.g. Wildkogel Rodelbahn" />
+      <input id="findmap-q" className="bcard__input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a place" />
       {busy && <div className="muted small">Searching the map…</div>}
       {err && <div className="warn small">{err}</div>}
       {results.length > 0 && (
@@ -678,7 +678,7 @@ export function FindOnMap({ near, onPick, open: startOpen }: { near: { lat: numb
           ))}
         </div>
       )}
-      {q.trim().length >= 3 && !busy && !err && !results.length && <div className="muted small">Nothing on the map with that name. Try a shorter name or add the town.</div>}
+      {q.trim().length >= 3 && !busy && !err && !results.length && <div className="muted small">No results. Try a shorter name or add the city.</div>}
     </div>
   );
 }
@@ -694,7 +694,7 @@ export function CollectionImport({ link }: { link: { user: string; name: string;
     <div className="coll">
       <div className="coll__det">
         <span className="coll__th" aria-hidden="true">🗂️</span>
-        <div><strong>Saved collection “{link.name}”</strong><div className="muted small">Instagram only shows this to you, so we read it in your browser.</div></div>
+        <div><strong>Saved collection “{link.name}”</strong><div className="muted small">Only you can open it, so we read it in your browser.</div></div>
       </div>
       {phone && <p className="warn small">Importing a whole collection works on a computer. On your phone, paste one reel link at a time.</p>}
       <div className="coll__setup">

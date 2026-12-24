@@ -26,7 +26,7 @@ export function loadMaps(): TripMap[] {
     const old = localStorage.getItem(OLD_KEY);
     if (old) return [newMap('My first map', JSON.parse(old))];
   } catch { /* storage unavailable */ }
-  return [newMap('Lisbon (sample)', SAMPLE_PLACES)];
+  return [newMap('Paris', SAMPLE_PLACES)];
 }
 
 /** Returns false when the browser refused to save (usually out of space). */

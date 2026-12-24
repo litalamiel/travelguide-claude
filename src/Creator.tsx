@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CATEGORIES } from './categories';
 import { formatPrice } from './Maps';
-import type { AccountMode, CreatorProfile, Listing, TripMap } from './types';
+import MapView from './MapView';
+import { Page } from './Store';
+import type { AccountMode, CategoryId, CreatorProfile, Listing, TripMap } from './types';
 
 const LOCK = 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3';
 function Svg({ d, size = 18, w = 2.2 }: { d: string; size?: number; w?: number }) {
@@ -10,6 +12,7 @@ function Svg({ d, size = 18, w = 2.2 }: { d: string; size?: number; w?: number }
 
 /** Places open in the buyer's preview. Old listings had "the first N places" instead of picked ones. */
 export function freeIds(map: TripMap): Set<string> {
+  if (map.listing?.price === 0) return new Set(map.places.map((p) => p.id));
   const picked = map.places.filter((p) => p.free);
   if (picked.length) return new Set(picked.map((p) => p.id));
   return new Set(map.places.slice(0, map.listing?.previewCount ?? 0).map((p) => p.id));
@@ -43,43 +46,39 @@ export function ModeSwitch({ mode, onChange }: { mode: AccountMode; onChange: (m
   );
 }
 
-/** Creator view: the numbers for the open map, shown in the dark header. */
+/** Creator view: one line about the open map. */
 export function CreatorStats({ map }: { map: TripMap }) {
-  const free = freeIds(map).size;
   const stories = map.places.reduce((s, p) => s + (p.stories?.length ?? 0), 0);
   const l = map.listing;
   return (
-    <div className="cstats">
-      <span className={'cstats__tag' + (l?.published ? ' cstats__tag--live' : '')}>{l?.published ? `For sale · ${formatPrice(finalPrice(l))}` : 'Draft · not for sale'}</span>
-      <span><b>{map.places.length}</b> pins</span>
-      <span><b>{free}</b> free</span>
-      <span><b>{stories}</b> stories</span>
-      <span className="cstats__muted">Sales show here once checkout is connected</span>
-    </div>
+    <p className="cstats">
+      {l?.published ? `In your store · ${formatPrice(finalPrice(l))}` : 'Not in your store'} · {map.places.length} {map.places.length === 1 ? 'place' : 'places'}
+      {l && l.price > 0 && ` · ${freeIds(map).size} open in the preview`}{stories > 0 && ` · ${stories} ${stories === 1 ? 'story' : 'stories'}`}
+    </p>
   );
 }
 
 /** Creator view: the maps you sell, at the top of the places list. */
-export function Studio({ maps, currentId, onOpen, onNewHighlight, onSell, onLanding, onPreview }: {
-  maps: TripMap[]; currentId: string; onOpen: (id: string) => void; onNewHighlight: () => void; onSell: () => void; onLanding: () => void; onPreview: () => void;
+export function Studio({ maps, currentId, onOpen, onSell, onLanding, onPreview }: {
+  maps: TripMap[]; currentId: string; onOpen: (id: string) => void; onSell: () => void; onLanding: () => void; onPreview: () => void;
 }) {
   return (
     <section className="studio" aria-label="Your maps for sale">
-      <div className="studio__head"><strong>Your maps</strong><button className="btn btn--small studio__new" onClick={onNewHighlight}>＋ Import highlight</button></div>
+      <div className="studio__head"><strong>Your maps</strong></div>
       <ul className="studio__maps">
         {maps.map((m) => (
           <li key={m.id}>
             <button className={'studio__map' + (m.id === currentId ? ' studio__map--on' : '')} onClick={() => onOpen(m.id)}>
               <span className="studio__thumb" style={m.listing?.cover || m.places[0]?.photos?.[0] ? { backgroundImage: `url('${m.listing?.cover || m.places[0]?.photos?.[0]}')` } : undefined} />
-              <span className="studio__txt"><strong>{m.name}</strong><small>{m.places.length} pins{m.listing ? ` · ${formatPrice(finalPrice(m.listing))}` : ''}</small></span>
-              <span className={'studio__state' + (m.listing?.published ? ' studio__state--live' : '')}>{m.listing?.published ? 'Live' : 'Draft'}</span>
+              <span className="studio__txt"><strong>{m.name}</strong><small>{m.places.length} places{m.listing ? ` · ${formatPrice(finalPrice(m.listing))}` : ''}</small></span>
+              <span className={'studio__state' + (m.listing?.published ? ' studio__state--live' : '')}>{m.listing?.published ? 'In store' : 'Draft'}</span>
             </button>
           </li>
         ))}
       </ul>
       <div className="studio__btns">
         <button className="btn btn--small" onClick={onSell}>Price and page</button>
-        <button className="btn btn--small" onClick={onLanding} disabled={!maps.find((m) => m.id === currentId)?.listing}>Landing page</button>
+        <button className="btn btn--small" onClick={onLanding} disabled={!maps.find((m) => m.id === currentId)?.listing}>See page</button>
         <button className="btn btn--small" onClick={onPreview} disabled={!maps.find((m) => m.id === currentId)?.listing}>Preview as buyer</button>
       </div>
     </section>
@@ -94,66 +93,68 @@ function Countdown({ to }: { to: string }) {
   return <span className="countdown">{parts.map(([n, l]) => <span key={l}><b>{String(n).padStart(2, '0')}</b><small>{l}</small></span>)}</span>;
 }
 
-/** Design 4A: what travelers see before buying a creator's map. */
+const ONE: Partial<Record<CategoryId, [string, string]>> = {
+  eat: ['restaurant', 'restaurants'], coffee: ['café', 'cafés'], drinks: ['bar', 'bars'], sights: ['sight', 'sights'], views: ['view', 'views'], nature: ['outdoor place', 'outdoor places'],
+  beaches: ['beach', 'beaches'], museums: ['museum', 'museums'], shopping: ['shop', 'shops'], experiences: ['activity', 'activities'], stay: ['hotel', 'hotels'],
+};
+const nothing = () => {};
+
+/** One map's page in the store: what people see before they get it. */
 export function LandingPage({ map, profile, onPreview, onEdit, onClose }: { map: TripMap; profile: CreatorProfile; onPreview: () => void; onEdit?: () => void; onClose: () => void }) {
   const l = map.listing;
+  const free = useMemo(() => freeIds(map), [map]);
+  const badge = useMemo(() => ({ avatar: profile.avatar, letter: profile.name[0]?.toUpperCase() ?? 'C' }), [profile.avatar, profile.name]);
+  // Give the small map a moment to take its size before fitting the pins.
+  const [fit, setFit] = useState(0);
+  useEffect(() => { const t = setTimeout(() => setFit(Date.now()), 80); return () => clearTimeout(t); }, []);
   if (!l) return null;
   const live = discountLive(l);
   const price = finalPrice(l);
   const stories = map.places.reduce((s, p) => s + (p.stories?.length ?? 0), 0);
-  const counts = CATEGORIES.map((c) => ({ c, n: map.places.filter((p) => p.category === c.id).length })).filter((x) => x.n);
+  const counts = CATEGORIES.map((c) => ({ c, n: map.places.filter((p) => p.category === c.id).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
   const cover = l.cover || map.places.find((p) => p.photos?.length)?.photos?.[0];
   const inside = l.inside?.filter((x) => x.trim()) ?? [];
-  const free = freeIds(map);
+  const isFree = price.price <= 0;
+  const locked = map.places.length - free.size;
   return (
-    <div className="landing" role="dialog" aria-label={`${map.name}, landing page`}>
-      <div className="landing__bar">
-        {onEdit && <span className="pill-tag">This is what buyers see</span>}
-        <span style={{ flex: 1 }} />
-        {onEdit && <button className="btn btn--small" onClick={onEdit}>Edit page</button>}
-        <button className="icon-btn" aria-label="Close" onClick={onClose}><Svg d="M6 6l12 12M18 6L6 18" size={20} /></button>
-      </div>
-      <div className="landing__inner">
-        <div className="landing__hero">
-          <div className="landing__text">
-            <div className="landing__by"><Avatar profile={{ ...profile, name: profile.name || l.creatorName }} size={34} /><strong>{l.creatorName || profile.name}</strong></div>
-            <h1>{map.name}</h1>
-            {l.description && <p className="landing__desc">{l.description}</p>}
-            <div className="landing__price">
-              {live && <s>{formatPrice(l)}</s>}
-              <span className="landing__amount">{formatPrice(price)}</span>
-              <span className="muted">{map.places.length} places{stories ? ` · ${stories} stories` : ''}</span>
+    <Page label={map.name} bar={<>{onEdit && <button className="btn" onClick={onEdit}>Edit page</button>}<button className="btn" onClick={onClose}>Close</button></>}>
+      <div className="sale__hero">
+        <div>
+          <div className="sale__by"><Avatar profile={profile} size={44} /><strong>{profile.name}</strong></div>
+          <h1>{map.name}</h1>
+          {l.description && <p className="sale__line">{l.description}</p>}
+          <p className="sale__price">{live && <s>{formatPrice(l)}</s>}<b>{formatPrice(price)}</b> {map.places.length} places{stories ? ` · ${stories} ${stories === 1 ? 'story' : 'stories'}` : ''}</p>
+          {live && (
+            <div className="sale__deal">
+              <span>{l.discount!.percent}% off{l.discount!.code ? ` with ${l.discount!.code}` : ''}</span>
+              {l.discount!.endsAt && <><span className="muted">Ends in</span><Countdown to={l.discount!.endsAt} /></>}
             </div>
-            {live && (
-              <div className="landing__deal">
-                <span className="landing__code">{l.discount!.code ? `${l.discount!.code} applied · ` : ''}{l.discount!.percent}% off</span>
-                {l.discount!.endsAt && <><span className="muted small">Ends in</span><Countdown to={l.discount!.endsAt} /></>}
-              </div>
-            )}
-            <div className="landing__cta">
-              <button className="btn btn--dark landing__buy" disabled title="Checkout isn't connected yet">Get access · {formatPrice(price)}</button>
-              <button className="btn landing__prev" onClick={onPreview}>Preview the map</button>
-            </div>
-            <p className="muted small">Checkout isn’t connected yet, so nothing can be bought. Real payments need a Stripe account.</p>
+          )}
+          <div className="sale__cta">
+            <button className="btn btn--primary" disabled>{isFree ? 'Get the map' : `Buy for ${formatPrice(price)}`}</button>
+            <button className="btn" onClick={onPreview}>{isFree ? 'See the map' : 'Preview the map'}</button>
           </div>
-          <div className="landing__cover">{cover ? <img src={cover} alt="" /> : <span className="landing__nocover">Add a cover photo in Edit page</span>}</div>
+          <p className="muted small">{isFree ? 'Getting maps' : 'Buying'} isn’t open yet.</p>
         </div>
-        <div className="landing__inside">
-          <div className="landing__card">
-            <h2>What’s inside</h2>
-            <ul className="landing__list">
-              {inside.map((x, i) => <li key={i}>{x}</li>)}
-              <li>{map.places.length} places on the map{free.size ? `, ${free.size} free to preview` : ''}</li>
-              {stories > 0 && <li>{stories} story videos filmed on the spot</li>}
-              <li>Opens in this app and in Google Maps</li>
-            </ul>
-            <div className="landing__counts">
-              {counts.map(({ c, n }) => <span key={c.id} className="ptag"><span className="ptag__ic" style={{ background: c.color }}><Svg d={c.icon} size={12} w={2.6} /></span>{n} {c.label}</span>)}
-            </div>
-          </div>
-        </div>
+        <div className="sale__cover">{cover ? <img src={cover} alt="" /> : <span>Add a cover photo in Edit page</span>}</div>
       </div>
-    </div>
+      <div className="sale__more">
+        <div>
+          {l.about && <p className="sale__about">{l.about}</p>}
+          <div className="sale__map">
+            <MapView places={map.places} lockMode="preview" freeSet={free} creatorBadge={badge} fitKey={fit} onSelect={nothing} onCenterChange={nothing} embed />
+          </div>
+          {locked > 0 && <p className="muted">{free.size ? `${free.size} ${free.size === 1 ? 'place is' : 'places are'} open. The rest open when you buy.` : 'The places open when you buy.'}</p>}
+        </div>
+        <section className="panel">
+          <h2>What’s inside</h2>
+          <ul className="sale__list">
+            {inside.map((x, i) => <li key={i}><span className="ptag__ic sale__check"><Svg d="M5 12l5 5 9-10" size={15} /></span>{x}</li>)}
+            {counts.map(({ c, n }) => <li key={c.id}><span className="ptag__ic" style={{ background: c.color }}><Svg d={c.icon} size={17} /></span><span><b>{n}</b> {ONE[c.id]?.[n === 1 ? 0 : 1] ?? c.label.toLowerCase()}</span></li>)}
+          </ul>
+        </section>
+      </div>
+    </Page>
   );
 }
 
@@ -164,9 +165,9 @@ export function LockedSheet({ map, onUnlock, onClose }: { map: TripMap; onUnlock
   return (
     <aside className="locked" aria-label="Locked place">
       <span className="locked__ic"><Svg d={LOCK} size={20} w={2.4} /></span>
-      <div className="locked__txt"><strong>Locked place</strong><small>Get the map to see it, with its stories and notes. {locked} places are locked.</small></div>
+      <div className="locked__txt"><strong>Locked place</strong><small>{locked} places open with the map.</small></div>
       <button className="icon-btn locked__x" aria-label="Close" onClick={onClose}><Svg d="M6 6l12 12M18 6L6 18" /></button>
-      <button className="btn btn--dark locked__buy" onClick={onUnlock}>Unlock all {map.places.length} places · {formatPrice(finalPrice(l))}</button>
+      <button className="btn btn--dark locked__buy" onClick={onUnlock}>Get all {map.places.length} places · {formatPrice(finalPrice(l))}</button>
     </aside>
   );
 }

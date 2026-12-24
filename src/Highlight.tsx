@@ -101,7 +101,7 @@ export default function HighlightImport({ mapName, onRename, places, pending, on
     <aside className="hl" aria-label="Import a story highlight">
       <div className="hl__head">
         <label className="hl__name"><span className="sr-only">Map name</span>
-          <input value={mapName} onChange={(e) => onRename(e.target.value)} placeholder="Name this map, e.g. Lisbon 🇵🇹" />
+          <input value={mapName} onChange={(e) => onRename(e.target.value)} placeholder="Map name, e.g. Paris" />
         </label>
         {confirmClose ? (
           <span className="row hl__confirm">
@@ -115,7 +115,7 @@ export default function HighlightImport({ mapName, onRename, places, pending, on
       </div>
       {!clips.length && (
         <div className="hl__help">
-          <strong>Instagram doesn’t let apps read your Highlights or stories.</strong> Save them first: on Instagram open the highlight, tap <b>⋯ › Download</b> (or Save video) on each story, then choose those videos here. They stay in this browser for now.
+          Download your stories from Instagram first: open the highlight and tap <b>⋯ › Download</b>. Then choose the videos here.
         </div>
       )}
       <div className="hl__cols">
@@ -144,12 +144,12 @@ export default function HighlightImport({ mapName, onRename, places, pending, on
 
         <section className="hl__place" aria-label="Place for the selected clips">
           <div className="field-label">{places.length ? `Place ${places.length + 1}` : 'First place'}</div>
-          {!picked.length && <p className="muted small">Select the clips that show one place, then find it on the map.</p>}
+          {!picked.length && <p className="muted small">Choose the clips of one place, then search for it.</p>}
           {picked.length > 0 && (
             <>
               <div className="search hl__search">
                 <label htmlFor="hlq" className="sr-only">Where is this?</label>
-                <input id="hlq" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={pending ? pending.name : 'Where is this? Search the place'} autoComplete="off" />
+                <input id="hlq" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={pending ? pending.name : 'Search for the place'} autoComplete="off" />
                 {(results.length > 0 || searching) && (
                   <ul className="results" role="listbox">
                     {searching && <li className="results__hint">Searching…</li>}
@@ -172,16 +172,16 @@ export default function HighlightImport({ mapName, onRename, places, pending, on
                     })}
                   </div>
                   <label className="field">Your note for travelers
-                    <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. go before 12, bifanas at the back counter" />
+                    <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. go before 12" />
                   </label>
                   <div className="chips">
-                    <button className={'chip' + (flags.mustSee ? ' chip--on chip--must' : '')} aria-pressed={flags.mustSee} onClick={() => setFlags({ ...flags, mustSee: !flags.mustSee })}>★ Must do</button>
+                    <button className={'chip' + (flags.mustSee ? ' chip--on chip--must' : '')} aria-pressed={flags.mustSee} onClick={() => setFlags({ ...flags, mustSee: !flags.mustSee })}>Must do</button>
                     <button className={'chip' + (flags.kids ? ' chip--kids-on' : '')} aria-pressed={flags.kids} onClick={() => setFlags({ ...flags, kids: !flags.kids })}><span className="kids-badge">{KIDS.text}</span> Kids friendly</button>
                     <button className={'chip' + (flags.free ? ' chip--on' : '')} aria-pressed={flags.free} onClick={() => setFlags({ ...flags, free: !flags.free })}>Free preview</button>
                   </div>
                 </>
               )}
-              <div className="field-label">Stories for this place · in this order</div>
+              <div className="field-label">Order of the stories</div>
               <div className="hl__order">
                 {picked.map((id, j) => (
                   <div key={id} className="hl__ordered">

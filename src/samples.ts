@@ -1,20 +1,22 @@
 import type { Place } from './types';
 
-// Sample places so the map isn't empty on first open. Coordinates are approximate.
+const photo = (n: string) => [`${import.meta.env.BASE_URL}photos/${n}.jpg`];
+
+/** The Paris example: well-known places, so the map isn't empty on first open. Photo credits are in credits.json. */
 export const SAMPLE_PLACES: Place[] = [
-  { id: 's1', name: 'Pastéis de Belém', lat: 38.6975, lng: -9.2032, category: 'coffee', source: 'sample', mustSee: true },
-  { id: 's2', name: 'Jerónimos Monastery', lat: 38.6979, lng: -9.2068, category: 'sights', source: 'sample' },
-  { id: 's3', name: 'Belém Tower', lat: 38.6916, lng: -9.216, category: 'sights', source: 'sample' },
-  { id: 's4', name: 'LX Factory', lat: 38.7037, lng: -9.1785, category: 'shopping', source: 'sample' },
-  { id: 's5', name: 'Time Out Market', lat: 38.7069, lng: -9.1459, category: 'eat', source: 'sample' },
-  { id: 's6', name: 'Manteigaria', lat: 38.7108, lng: -9.143, category: 'coffee', source: 'sample' },
-  { id: 's7', name: 'Miradouro de Santa Luzia', lat: 38.7116, lng: -9.1301, category: 'views', source: 'sample' },
-  { id: 's8', name: 'São Jorge Castle', lat: 38.7139, lng: -9.1335, category: 'sights', source: 'sample', mustSee: true },
-  { id: 's9', name: 'Miradouro da Senhora do Monte', lat: 38.7193, lng: -9.1327, category: 'views', source: 'sample' },
-  { id: 's10', name: 'Pena Palace', lat: 38.7876, lng: -9.3906, category: 'sights', source: 'sample', mustSee: true },
-  { id: 's11', name: 'Cabo da Roca', lat: 38.7804, lng: -9.4989, category: 'nature', source: 'sample' },
-  { id: 's12', name: 'Praia da Comporta', lat: 38.3797, lng: -8.7966, category: 'beaches', source: 'sample' },
-  { id: 's13', name: 'Roman Temple of Évora', lat: 38.5728, lng: -7.9073, category: 'sights', source: 'sample' },
-  { id: 's14', name: 'Memmo Alfama', lat: 38.7111, lng: -9.1300, category: 'stay', address: 'Travessa das Merceeiras 27, Lisbon', source: 'sample' },
-  { id: 's15', name: 'Tivoli Palácio de Seteais', lat: 38.7955, lng: -9.3958, category: 'stay', address: 'Rua Barbosa du Bocage 8, Sintra', source: 'sample' },
+  { id: 's1', name: 'Eiffel Tower', lat: 48.8584, lng: 2.2945, category: 'sights', source: 'sample', mustSee: true, photos: photo('eiffel') },
+  { id: 's2', name: 'Louvre Museum', lat: 48.8606, lng: 2.3376, category: 'museums', source: 'sample', mustSee: true, photos: photo('louvre') },
+  { id: 's3', name: 'Les Deux Magots', lat: 48.854, lng: 2.3331, category: 'coffee', source: 'sample', photos: photo('magots') },
+  { id: 's4', name: 'Arc de Triomphe', lat: 48.8738, lng: 2.295, category: 'views', source: 'sample', photos: photo('arc') },
+  { id: 's5', name: 'Sacré-Cœur', lat: 48.8867, lng: 2.3431, category: 'views', source: 'sample', photos: photo('montmartre') },
+  { id: 's6', name: 'Tuileries Garden', lat: 48.8635, lng: 2.3275, category: 'nature', source: 'sample', photos: photo('tuileries') },
+  { id: 's7', name: 'Notre-Dame', lat: 48.853, lng: 2.3499, category: 'sights', source: 'sample', mustSee: true, photos: photo('notredame') },
+  { id: 's8', name: 'Place des Vosges', lat: 48.8556, lng: 2.3655, category: 'sights', source: 'sample', photos: photo('vosges') },
+  { id: 's9', name: 'Pont Alexandre III', lat: 48.8639, lng: 2.3136, category: 'views', source: 'sample', photos: photo('pont') },
+  { id: 's10', name: 'Luxembourg Gardens', lat: 48.8462, lng: 2.3372, category: 'nature', source: 'sample', photos: photo('lux') },
+  { id: 's11', name: 'Canal Saint-Martin', lat: 48.8709, lng: 2.366, category: 'nature', source: 'sample', photos: photo('canal') },
+  { id: 's12', name: 'Musée d’Orsay', lat: 48.86, lng: 2.3266, category: 'museums', source: 'sample' },
+  { id: 's13', name: 'Galeries Lafayette', lat: 48.8738, lng: 2.332, category: 'shopping', source: 'sample' },
+  { id: 's14', name: 'Bouillon Chartier', lat: 48.872, lng: 2.343, category: 'eat', address: '7 Rue du Faubourg Montmartre, Paris', source: 'sample' },
+  { id: 's15', name: 'Hôtel Regina Louvre', lat: 48.8639, lng: 2.332, category: 'stay', address: '2 Place des Pyramides, Paris', source: 'sample' },
 ];

@@ -31,7 +31,7 @@ function Svg({ d, size = 18 }: { d: string; size?: number }) {
 }
 
 const KINDS: { id: DayKind; label: string; hint: string; icon: string; color: string; tint: string }[] = [
-  { id: 'regular', label: 'Exploring', hint: 'Same hotel, a day of visits', icon: P.camera, color: '#2B4436', tint: '#E2E9E3' },
+  { id: 'regular', label: 'Exploring', hint: 'Same hotel, a day of visits', icon: P.camera, color: '#17293A', tint: '#E3EEF5' },
   { id: 'transition', label: 'Moving hotels', hint: 'Check out, travel, check in somewhere new', icon: P.car, color: '#B0703C', tint: '#f4ebe4' },
   { id: 'flight', label: 'Flight day', hint: 'A flight takes part of the day', icon: P.plane, color: '#6B4C66', tint: '#eae6ea' },
 ];
@@ -39,12 +39,12 @@ const kindOf = (k: DayKind) => KINDS.find((x) => x.id === k)!;
 
 type Part = 'Morning' | 'Lunch' | 'Afternoon' | 'Evening' | 'Dinner' | 'Night';
 const PARTS: Record<Part, { icon: string; color: string; bg: string }> = {
-  Morning: { icon: P.sun, color: '#B0894C', bg: '#F2EADA' },
-  Lunch: { icon: P.fork, color: '#9A4B3B', bg: '#F2E2DD' },
-  Afternoon: { icon: P.sun, color: '#B0894C', bg: '#F2EADA' },
-  Evening: { icon: P.sunset, color: '#B0703C', bg: '#f9f4ef' },
-  Dinner: { icon: P.fork, color: '#9A4B3B', bg: '#F2E2DD' },
-  Night: { icon: P.moon, color: '#1F2A24', bg: '#ECEBE3' },
+  Morning: { icon: P.sun, color: '#C98E1F', bg: '#FBF0D9' },
+  Lunch: { icon: P.fork, color: '#A8402F', bg: '#F9E6E1' },
+  Afternoon: { icon: P.sun, color: '#C98E1F', bg: '#FBF0D9' },
+  Evening: { icon: P.sunset, color: '#B0703C', bg: '#EDF4F8' },
+  Dinner: { icon: P.fork, color: '#A8402F', bg: '#F9E6E1' },
+  Night: { icon: P.moon, color: '#17293A', bg: '#EDF4F8' },
 };
 const toM = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 function partOf(r: Row): Part {
@@ -118,7 +118,7 @@ export function Itinerary({ trip, days, places, activeDay, onActiveDay, onChange
           </form>
         ) : (
           <button className="itin__title" onClick={() => setRenaming(true)} title="Rename trip">
-            <small className="eyebrow">YOUR TRIP · {trip.days.length} DAYS, {nights} {nights === 1 ? 'NIGHT' : 'NIGHTS'}</small>
+            <small className="eyebrow">{trip.days.length} days, {nights} {nights === 1 ? 'night' : 'nights'}</small>
             <h2>{trip.name}</h2>
           </button>
         )}
@@ -171,7 +171,7 @@ export function Itinerary({ trip, days, places, activeDay, onActiveDay, onChange
         />
       )}
 
-      <p className="muted small">Times and travel are estimates from typical visit lengths and straight-line distance. Tap a time to set it yourself.</p>
+      <p className="muted small">Times are estimates. Change them in Edit day.</p>
       {confirmDelete ? (
         <div className="row">
           <button className="btn btn--small btn--danger" onClick={onDelete}>Delete this trip</button>
@@ -231,7 +231,7 @@ function NightCard({ last, nightNo, stayId, hotels, near, onStay, onAddHotel, on
         <small>Night {nightNo} · sleep at</small>
         <button className="night__name" onClick={() => onSelectPlace(stay.id)}>
           <strong>{stay.name}</strong>
-          {recommended && <span className="night__badge">★ Recommended</span>}
+          {recommended && <span className="night__badge">Recommended</span>}
         </button>
         {d !== undefined && <small>{recommended ? "Closest to today's stops" : "Today's stops are"} · {fmtKm(d)}{recommended ? ' · on your map' : ' away'}</small>}
         {!recommended && closestSaved && center && <small>{closestSaved.name} is closer ({fmtKm(km(center, closestSaved))}), but the plan keeps each hotel for at least 2 nights.</small>}
@@ -244,7 +244,7 @@ function NightCard({ last, nightNo, stayId, hotels, near, onStay, onAddHotel, on
     return (
       <div className="tl__night">
         <small>Night {nightNo} · recommended</small>
-        <strong>{closestSaved.name} <span className="night__badge">★ Recommended</span></strong>
+        <strong>{closestSaved.name} <span className="night__badge">Recommended</span></strong>
         <small>Closest to today's stops · {fmtKm(km(center!, closestSaved))} · on your map</small>
         <div className="night__btns">
           <button className="night__btn night__btn--go" onClick={() => onStay(closestSaved.id)}>Stay here</button>
@@ -259,13 +259,13 @@ function NightCard({ last, nightNo, stayId, hotels, near, onStay, onAddHotel, on
     <div className="tl__night">
       <small>Night {nightNo} · {center ? 'suggested' : 'sleep at'}</small>
       {!center ? select : found === undefined ? <small>Looking for hotels near today's stops…</small> : !s ? (
-        <><small>No hotels found within 25 km. Search for one and save it as a Hotel.</small>{hotels.length > 0 && select}</>
+        <><small>No hotels found nearby. Search for one on the map.</small>{hotels.length > 0 && select}</>
       ) : (
         <>
           <strong>{s.name} <span className="night__badge night__badge--new">Suggested</span></strong>
           <small>Nearest hotel to today's stops · {fmtKm(s.km)}{s.address ? ` · ${s.address}` : ''}</small>
           <div className="night__btns">
-            <button className="night__btn night__btn--go" onClick={() => onStay(onAddHotel(s))}>Add to map &amp; stay here</button>
+            <button className="night__btn night__btn--go" onClick={() => onStay(onAddHotel(s))}>Stay here</button>
             {found!.length > 1 && (
               <label className="night__change"><span>Other nearby</span>
                 <select aria-label="Other hotels nearby" value={pick} onChange={(e) => setPick(Number(e.target.value))}>
@@ -293,19 +293,19 @@ function Slot({ r, editing, note, onOpen, onNote, onDragStart, tools }: {
     <div className={'slotcard' + (r.meal ? ' slotcard--food' : '') + (editing ? ' slotcard--edit' : '')} onPointerDown={onDragStart}>
       {editing && <span className="slotcard__grip" aria-hidden="true">⋮⋮</span>}
       <button className="slotcard__main" onClick={onOpen} aria-label={`${p.name}, open its card`}>
-        <span className="slotcard__pill" style={{ background: c.color }}><Svg d={c.icon} size={12} />{r.meal ? `${r.meal} · ` : ''}{c.label} · {dur}</span>
+        <span className="slotcard__pill"><span className="ptag__ic" style={{ background: c.color }}><Svg d={c.icon} size={12} /></span>{r.meal ? `${r.meal} · ` : ''}{c.label} · {dur}</span>
         <strong className="slotcard__name">{p.name}</strong>
         {(p.mustSee || p.ifTime || p.kids) && <span className="slotcard__tags">
-          {p.mustSee && <span className="tag tag--must">★ Must do</span>}
+          {p.mustSee && <span className="tag tag--must">Must do</span>}
           {p.ifTime && <span className="tag tag--time">If you have time</span>}
           {p.kids && <span className="tag tag--kids">KIDS</span>}
         </span>}
         {summary && <span className="slotcard__sum">{summary}</span>}
       </button>
-      {!editing && note && <p className="slotcard__note">📝 {note}</p>}
+      {!editing && note && <p className="slotcard__note">{note}</p>}
       {editing && (
         <label className="slotcard__noteedit"><span className="sr-only">Your note for {p.name}</span>
-          <textarea rows={2} value={note} placeholder="Add your note for this stop…" onChange={(e) => onNote(e.target.value)} />
+          <textarea rows={2} value={note} placeholder="Add a note" onChange={(e) => onNote(e.target.value)} />
         </label>
       )}
       {tools}
@@ -407,7 +407,7 @@ function DayView({ d, raw, i, last, prevStay, title, days, unplanned, hotels, ed
       </fieldset>
       {raw.kind === 'flight' && (
         <div className="grid2">
-          <label className="field">Flight<input value={raw.note ?? ''} placeholder="e.g. TP 1234 Lisbon → Porto" onChange={(e) => setDay(i, { note: e.target.value })} /></label>
+          <label className="field">Flight<input value={raw.note ?? ''} placeholder="e.g. AF 1234 Paris → Rome" onChange={(e) => setDay(i, { note: e.target.value })} /></label>
           <label className="field">Departs<input type="time" value={raw.flightTime ?? '10:40'} onChange={(e) => setDay(i, { flightTime: e.target.value })} /></label>
         </div>
       )}
@@ -420,7 +420,7 @@ function DayView({ d, raw, i, last, prevStay, title, days, unplanned, hotels, ed
         const pi = PARTS[b.part];
         return (
           <section key={bi} className="part" style={{ background: pi.bg }}>
-            <h4 className="part__head" style={{ color: pi.color }}><Svg d={pi.icon} size={16} />{b.part.toUpperCase()}</h4>
+            <h4 className="part__head" style={{ color: pi.color }}><Svg d={pi.icon} size={16} />{b.part}</h4>
             <ol className="tl">
               {b.rows.map((r, ri) => {
                 if (r.kind === 'leg') {
@@ -462,7 +462,7 @@ function DayView({ d, raw, i, last, prevStay, title, days, unplanned, hotels, ed
                   return (
                     <li key={ri} className="tl__row">
                       <span className="tl__timetext">{r.time}</span>
-                      <span className="tl__badge" style={{ background: '#F2E2DD', color: '#9A4B3B' }}><Svg d={P.fork} /></span>
+                      <span className="tl__badge" style={{ background: '#F9E6E1', color: '#A8402F' }}><Svg d={P.fork} /></span>
                       <label className="slot">
                         <span className="sr-only">Pick a {r.meal.toLowerCase()} spot</span>
                         <select value="" onChange={(e) => e.target.value && addStop(i, e.target.value)}>
@@ -476,15 +476,14 @@ function DayView({ d, raw, i, last, prevStay, title, days, unplanned, hotels, ed
                 }
                 if (r.kind === 'milestone') {
                   const icon = r.icon === 'flight' ? P.plane : r.icon === 'drive' ? P.car : r.icon === 'checkout' ? P.out : P.in;
-                  const color = r.icon === 'flight' ? '#6B4C66' : r.icon === 'drive' ? '#B0703C' : '#1F2A24';
-                  const tint = r.icon === 'flight' ? '#eae6ea' : r.icon === 'drive' ? '#f4ebe4' : '#DFDDD3';
+                  const color = r.icon === 'flight' ? '#6B4C66' : r.icon === 'drive' ? '#B0703C' : '#17293A';
+                  const tint = r.icon === 'flight' ? '#eae6ea' : r.icon === 'drive' ? '#f4ebe4' : '#DCE7EE';
                   return (
                     <li key={ri} className="tl__row">
                       <span className="tl__timetext">{r.time}</span>
                       <span className="tl__badge" style={{ background: tint, color }}><Svg d={icon} /></span>
                       <div className="tl__milestone" style={{ background: tint }}>
                         <strong>{r.title}</strong>{r.sub && <small>{r.sub}</small>}
-                        <span className="tl__flag" style={{ color }}>Milestone</span>
                       </div>
                     </li>
                   );

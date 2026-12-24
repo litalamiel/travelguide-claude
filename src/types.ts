@@ -88,6 +88,9 @@ export interface Listing {
   published: boolean;
   creatorName: string;
   description: string;
+  /** Longer text on the map's page. */
+  about?: string;
+  /** 0 means free. */
   price: number;
   currency: 'USD' | 'EUR' | 'GBP' | 'ILS';
   /** Old listings only: the first N places were free. New ones use Place.free. */
@@ -104,8 +107,13 @@ export type AccountMode = 'traveler' | 'creator';
 
 export interface CreatorProfile {
   name: string;
+  /** Last part of the store's address. */
   handle?: string;
   avatar?: string;
+  /** Short "About you" text. */
+  bio?: string;
+  /** Instagram name or profile link, as typed. */
+  instagram?: string;
 }
 
 export interface TripMap {

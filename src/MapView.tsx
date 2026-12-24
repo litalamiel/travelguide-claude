@@ -7,8 +7,8 @@ import { KIDS, STAR, categoryById } from './categories';
 // To switch to Google Maps later, replace this component (see README).
 export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
-/** Atelier map tint: cream land, soft sage water and parks, quiet roads. */
-const MAP_TINT = { land: '#F3F0E8', water: '#D9DDD5', green: '#E6E7DB', building: '#ECE8DE', road: '#FFFFFF', label: '#8B8F80' };
+/** Natural map colors: light gray land, blue water, green parks. */
+const MAP_TINT = { land: '#F1F2EF', water: '#A9D3E6', green: '#CFE5CB', building: '#E8EAE6', label: '#5F6E78' };
 export function tintMap(m: maplibregl.Map) {
   for (const l of m.getStyle()?.layers ?? []) {
     const id = l.id;
@@ -23,7 +23,7 @@ export function tintMap(m: maplibregl.Map) {
     } catch { /* layer without that property */ }
   }
 }
-export const DAY_COLORS = ['#3F6170', '#B0703C', '#2B4436', '#6B4C66', '#2B4436', '#965A6C', '#B0894C', '#69726B'];
+export const DAY_COLORS = ['#2C6FA6', '#C8643B', '#3B7A35', '#7A4B8C', '#1F8A8A', '#B0446E', '#B98320', '#5E6672'];
 
 interface Props {
   places: Place[];
@@ -49,13 +49,15 @@ interface Props {
   creatorBadge?: { avatar?: string; letter: string };
   /** Change to fit every place in view (e.g. when the buyer's preview opens). */
   fitKey?: number;
+  /** The map is a picture inside a page, not the whole screen. */
+  embed?: boolean;
 }
 
 /** The pins worth framing: drops far-away outliers (e.g. one pin in another country) when most pins are close together. */
 
 const TAG_ZOOM = 9;
 
-export default function MapView({ places, selectedId, onSelect, onCenterChange, plan, activeDay, flyTo, preview, onPreviewMove, bulk, bulkFocus, onBulkSelect, onBulkMove, lockMode, freeSet, onLocked, creatorBadge, fitKey }: Props) {
+export default function MapView({ places, selectedId, onSelect, onCenterChange, plan, activeDay, flyTo, preview, onPreviewMove, bulk, bulkFocus, onBulkSelect, onBulkMove, lockMode, freeSet, onLocked, creatorBadge, fitKey, embed = false }: Props) {
   const lockedRef = useRef(onLocked);
   lockedRef.current = onLocked;
   const bulkMarkers = useRef<maplibregl.Marker[]>([]);
@@ -79,8 +81,10 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
     const m = new maplibregl.Map({
       container: el.current,
       style: MAP_STYLE,
-      center: [-9.16, 38.71],
+      center: [2.33, 48.862],
       zoom: 11.5,
+      // Inside a page that scrolls, one finger or the wheel scrolls the page, not the map.
+      cooperativeGestures: embed,
       attributionControl: { compact: true },
     });
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
@@ -131,7 +135,6 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
       }
       const dayIndex = plan?.findIndex((d) => d.places.some((q) => q.id === p.id)) ?? -1;
       const stop = dayIndex >= 0 ? plan![dayIndex].places.findIndex((q) => q.id === p.id) + 1 : 0;
-      // MapLibre sets `transform` on the marker element, so the rotated teardrop lives in a child.
       const btn = document.createElement('button');
       btn.className = 'pin' + (p.ifTime && !p.mustSee ? ' pin--maybe' : '') + (p.id === selectedId ? ' pin--selected' : '') + (plan && activeDay && dayIndex + 1 !== activeDay ? ' pin--dim' : '');
       btn.setAttribute('aria-label', `${p.name}, ${c.label}${p.mustSee ? ', must do' : p.ifTime ? ', if you have time' : ''}${p.kids ? ', kids friendly' : ''}`);
@@ -147,7 +150,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
         (lockMode === 'preview' && creatorBadge ? (creatorBadge.avatar ? `<span class="pin__badge" style="background-image:url('${creatorBadge.avatar}')"></span>` : `<span class="pin__badge pin__badge--letter">${creatorBadge.letter.replace(/[<>&"']/g, '')}</span>`) :
         p.source === 'reel' ? (p.photos?.[0] ? `<span class="pin__badge" style="background-image:url('${p.photos[0]}')"></span>` : '<span class="pin__badge pin__badge--play">▶</span>') : '');
       btn.addEventListener('click', (e) => { e.stopPropagation(); onSelect(p.id); });
-      return new maplibregl.Marker({ element: btn, anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(m);
+      return new maplibregl.Marker({ element: btn, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(m);
     });
     layoutTags();
   }, [places, selectedId, plan, activeDay, onSelect, lockMode, freeSet, creatorBadge]);
@@ -194,7 +197,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
       const c = m.getContainer();
       const phone = window.innerWidth <= 720;
       // Padding leaves room for the pin heads and tags, and on phones for the places sheet; capped so a small map still has room.
-      const pad = phone
+      const pad = embed ? 34 : phone
         ? { top: 70, bottom: Math.min(Math.round(window.innerHeight * 0.42), c.clientHeight - 140), left: 66, right: 36 }
         : { top: 70, bottom: 90, left: 80, right: 60 };
       m.fitBounds(b, { padding: pad, maxZoom: 15, duration: 0 });
@@ -217,7 +220,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
       btn.innerHTML = `<span class="pin__shape" style="background:${b.sure || b.keep ? c.color : '#fff'};${b.sure || b.keep ? '' : `border-color:${c.color}`}"></span><span class="pin__inner"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${b.sure || b.keep ? '#fff' : c.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${c.icon}"/></svg></span>`;
       btn.addEventListener('click', (e) => { e.stopPropagation(); bulkSelect.current?.(b.key); });
       const drag = b.key === bulkFocus && !!bulkMove.current;
-      const mk = new maplibregl.Marker({ element: btn, anchor: 'bottom', draggable: drag }).setLngLat([b.lng, b.lat]).addTo(m);
+      const mk = new maplibregl.Marker({ element: btn, anchor: 'center', draggable: drag }).setLngLat([b.lng, b.lat]).addTo(m);
       if (drag) mk.on('dragend', () => { const ll = mk.getLngLat(); bulkMove.current?.(b.key, ll.lat, ll.lng); });
       return mk;
     });
@@ -275,8 +278,8 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
     const c = categoryById(preview.category);
     const el = document.createElement('div');
     el.className = 'pin pin--preview';
-    el.innerHTML = `<span class="pin__halo"></span><span class="pin__shape" style="background:${c.color}"></span><span class="pin__inner"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${c.icon}"/></svg></span><span class="pin__label">Preview · drag to adjust</span>`;
-    const mk = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: true }).setLngLat([preview.lng, preview.lat]).addTo(m);
+    el.innerHTML = `<span class="pin__halo"></span><span class="pin__shape" style="background:${c.color}"></span><span class="pin__inner"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${c.icon}"/></svg></span><span class="pin__label">Drag to adjust</span>`;
+    const mk = new maplibregl.Marker({ element: el, anchor: 'center', draggable: true }).setLngLat([preview.lng, preview.lat]).addTo(m);
     mk.on('dragend', () => { const ll = mk.getLngLat(); moveRef.current?.(ll.lat, ll.lng); });
     previewMarker.current = mk;
     // eslint-disable-next-line react-hooks/exhaustive-deps
