@@ -18,7 +18,8 @@
 .lp-link { border: none; background: none; font-size: 16px; font-weight: 500; cursor: pointer; }
 
 .lp-nav { display: flex; align-items: center; gap: 28px; height: 80px; padding: 0 40px; }
-.lp-nav .lp-brand { margin-right: auto; }
+.lp-nav .lp-brand { margin-right: auto; font-size: 23px; font-weight: 700; color: inherit; }
+.lp-nav .lp-brand:hover { text-decoration: none; }
 .lp-nav a { font-size: 16px; font-weight: 500; text-decoration: none; }
 .lp-nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
@@ -70,7 +71,7 @@
 @media (max-width: 860px) {
   .lp h1 { font-size: 38px; }
   .lp-nav { padding: 0 20px; height: 66px; }
-  .lp-nav a { display: none; }
+  .lp-nav a:not(.lp-brand) { display: none; }
   .lp-hero { height: auto; padding: 270px 20px 0; }
   .lp-hero__map { bottom: auto; height: 320px; overflow: hidden; }
   .lp-hero__map .lp-still { left: calc(50% - 90px); min-width: 1000px !important; }

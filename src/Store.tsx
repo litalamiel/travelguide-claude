@@ -24,7 +24,7 @@ export function instagramUrl(v?: string) {
 export function Page({ label, bar, children }: { label: string; bar: ReactNode; children: ReactNode }) {
   return (
     <div className="page" role="dialog" aria-label={label}>
-      <div className="page__bar"><span className="brand">Travel Maps</span>{bar}</div>
+      <div className="page__bar"><a className="brand" href="#welcome">Travel Maps</a>{bar}</div>
       <div className="page__in">{children}</div>
     </div>
   );

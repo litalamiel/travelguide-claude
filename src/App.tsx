@@ -75,6 +75,12 @@ export default function App({ openStore = false }: { openStore?: boolean }) {
   const [activeDay, setActiveDay] = useState<number>();
 
   useEffect(() => setStorageWarning(!saveMaps(maps)), [maps]);
+  // "Travel Maps" on the store and map pages leaves for the home page, so close them for the way back.
+  useEffect(() => {
+    const home = () => { if (window.location.hash === '#welcome') { setStoreOpen('none'); setLandingOpen(false); } };
+    window.addEventListener('hashchange', home);
+    return () => window.removeEventListener('hashchange', home);
+  }, []);
   useEffect(() => { if (!saveStore(store)) setStorageWarning(true); }, [store]);
 
   const switchMap = (id: string) => {
@@ -278,7 +284,7 @@ export default function App({ openStore = false }: { openStore?: boolean }) {
     <div className="app">
       <header className={'top' + (creator ? ' top--creator' : '')}>
         <div className="top__row">
-          <div className="brand">Travel Maps</div>
+          <a className="brand" href="#welcome">Travel Maps</a>
           <ModeSwitch mode={mode} onChange={setMode} />
           <button className="btn map-switch" onClick={() => setMapsOpen(true)} aria-haspopup="dialog">
             <span className="map-switch__name">{current.name || 'New map'}</span> <span aria-hidden="true">▾</span>

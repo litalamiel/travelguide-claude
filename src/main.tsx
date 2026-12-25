@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
@@ -19,6 +19,21 @@ function startsOnLanding() {
 function Root() {
   const [landing, setLanding] = useState(startsOnLanding);
   const [openStore, setOpenStore] = useState(false);
+  // Once opened, the app stays loaded behind the landing page, so going there and back loses nothing.
+  const [app, setApp] = useState({ opened: !landing, key: 0 });
+  useEffect(() => {
+    // "Travel Maps" links to #welcome. The browser's back button leaves it again.
+    const go = () => {
+      const { hash } = window.location;
+      if (hash === '#welcome') { setLanding(true); return; }
+      if (hash && !hash.startsWith('#reels=')) return; // a link within the landing page
+      const show = startsOnLanding();
+      setLanding(show);
+      if (!show) setApp((a) => ({ ...a, opened: true }));
+    };
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
+  }, []);
   const enter = (how: Entry) => {
     // Maps already saved in this browser are always kept.
     const saved = hasSavedMaps() ? loadMaps() : [];
@@ -32,8 +47,15 @@ function Root() {
     }
     history.replaceState(null, '', window.location.pathname + window.location.search);
     setLanding(false);
+    // Opening a store changes the saved maps, so the app starts again from them.
+    setApp((a) => ({ opened: true, key: how === 'creator' ? a.key + 1 : a.key }));
   };
-  return landing ? <Landing onEnter={enter} /> : <Suspense fallback={null}><App openStore={openStore} /></Suspense>;
+  return (
+    <>
+      {landing && <Landing hasMaps={hasSavedMaps()} onEnter={enter} />}
+      {app.opened && <div className="app-root" hidden={landing}><Suspense fallback={null}><App key={app.key} openStore={openStore} /></Suspense></div>}
+    </>
+  );
 }
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><Root /></React.StrictMode>);

@@ -90,9 +90,10 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
     m.addControl(new maplibregl.GeolocateControl({}), 'top-left');
     m.on('moveend', () => { const c = m.getCenter(); onCenterChange({ lat: c.lat, lng: c.lng }); });
+    // Color the map before its first tiles draw, so it never shows in gray first.
+    m.on('style.load', () => tintMap(m));
     m.on('load', () => {
       loaded.current = true;
-      tintMap(m);
       m.addSource('routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       m.addLayer({
         id: 'routes', type: 'line', source: 'routes',
@@ -106,7 +107,8 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
     // Only on a real size change: resizing also stops a running camera animation (like fitting the pins).
     let size = '';
     const ro = new ResizeObserver(() => {
-      const c = m.getContainer(); const now = `${c.clientWidth}x${c.clientHeight}`;
+      const c = m.getContainer(); if (!c.clientWidth) return; // hidden behind the home page
+      const now = `${c.clientWidth}x${c.clientHeight}`;
       if (now !== size) {
         const first = !size; size = now;
         if (!first) { m.resize(); if (Date.now() - fitAt.current < 2000) fitRef.current?.(); }

@@ -53,15 +53,16 @@ const FOR_SALE = [
 ];
 const CREDITS = Object.values(credits);
 
-/** Public front page, shown to people who have no maps in this browser yet. */
-export default function Landing({ onEnter }: { onEnter: (how: Entry) => void }) {
+/** Public front page: the first page for new visitors, and where "Travel Maps" leads. People with maps get a way back to them. */
+export default function Landing({ hasMaps, onEnter }: { hasMaps: boolean; onEnter: (how: Entry) => void }) {
+  const start = hasMaps ? 'My maps' : 'Start a map';
   return (
     <div className="lp">
       <header className="lp-nav">
-        <span className="lp-brand">Travel Maps</span>
+        <a className="lp-brand" href="#welcome">Travel Maps</a>
         <a href="#creators">For creators</a>
         {ACCOUNTS && <button className="lp-link">Log in</button>}
-        <button className="lp-btn lp-btn--small" onClick={() => onEnter('new')}>Start a map</button>
+        <button className="lp-btn lp-btn--small" onClick={() => onEnter('new')}>{start}</button>
       </header>
 
       <main>
@@ -71,8 +72,8 @@ export default function Landing({ onEnter }: { onEnter: (how: Entry) => void }) 
             <h1>Your trip on one map</h1>
             <p>Save places you like. Get a plan for each day.</p>
             <div className="lp-cta">
-              <button className="lp-btn" onClick={() => onEnter('new')}>Start a map</button>
-              <button className="lp-btn lp-btn--light" onClick={() => onEnter('sample')}>See Paris</button>
+              <button className="lp-btn" onClick={() => onEnter('new')}>{start}</button>
+              {!hasMaps && <button className="lp-btn lp-btn--light" onClick={() => onEnter('sample')}>See Paris</button>}
             </div>
           </div>
           <div className="lp-hero__place">

@@ -11,10 +11,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .muted { color: var(--muted); } .small { font-size: 13px; } .warn { color: var(--warn); font-weight: 600; }
 
+.app-root { height: 100%; }
+.app-root[hidden] { display: none; }
 .app { height: 100%; display: flex; flex-direction: column; }
 .top { background: var(--bg); box-shadow: 0 2px 12px rgba(23,41,58,.08); z-index: 5; padding: 12px 16px 8px; display: flex; flex-direction: column; gap: 10px; }
 .top__row { display: flex; gap: 10px; align-items: center; }
-.brand { font-weight: 700; font-size: 18px; white-space: nowrap; }
+.brand { font-weight: 700; font-size: 18px; white-space: nowrap; color: inherit; text-decoration: none; }
 .search { position: relative; flex: 1 1 auto; max-width: 560px; }
 .search input { width: 100%; height: 44px; border-radius: 12px; border: 1px solid transparent; background: var(--soft); padding: 0 14px; font-size: 15px; }
 .search input:focus { outline: 2px solid var(--accent); background: #fff; }
@@ -940,8 +942,8 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 @media (max-width: 1100px) {
   .mapgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sale__hero, .sale__more { gap: 36px; } .sale__more { grid-template-columns: minmax(0, 1fr) 320px; }
-  .top .brand { display: none; }
 }
+@media (max-width: 960px) { .top .brand { display: none; } }
 @media (max-width: 860px) {
   .page__bar { height: 66px; padding: 0 20px; } .page__bar .btn { height: 40px; padding: 0 14px; font-size: 15px; }
   .page__in { padding: 12px 20px 48px; }
