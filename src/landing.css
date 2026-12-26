@@ -92,3 +92,9 @@
 @media (prefers-reduced-motion: reduce) { .lp { scroll-behavior: auto; } }
 
 .lp h1, .lp h2 { text-wrap: balance; }
+.lp-nav:has(.menu) { gap: 12px; }
+.lp-nav:has(.menu) .lp-brand { margin-right: 0; }
+.lp-nav .menu--top { margin-right: auto; }
+.lp-nav .menu a:not(.lp-brand) { display: inline; font-weight: 600; font-size: 15px; }
+.lp-nav .menu a:hover { text-decoration: none; }
+@media (max-width: 1180px) { .lp-nav:has(.menu) .lp-brand { margin-right: auto; } .lp--menu { padding-bottom: 66px; } }

@@ -5,13 +5,14 @@ import credits from './credits.json';
 import { categoryById } from './categories';
 import { SAMPLE_PLACES } from './samples';
 import type { CategoryId } from './types';
+import { Menu, type MenuProps } from './Menu';
 import './landing.css';
 
 /** Turn on when sign up and log in exist. Until then the page offers the app without an account. */
 const ACCOUNTS = false;
 
-/** 'new' starts an empty map, 'sample' opens the Paris example, 'creator' opens the creator's store setup. */
-export type Entry = 'new' | 'sample' | 'creator';
+/** 'new' starts an empty map, 'sample' opens the Paris example, 'creator' opens the creator's store setup, 'trips' opens the saved trips. */
+export type Entry = 'new' | 'sample' | 'creator' | 'trips';
 
 const photo = (n: string) => `${import.meta.env.BASE_URL}photos/${n}.jpg`;
 
@@ -54,12 +55,14 @@ const FOR_SALE = [
 const CREDITS = Object.values(credits);
 
 /** Public front page: the first page for new visitors, and where "Travel Maps" leads. People with maps get a way back to them. */
-export default function Landing({ hasMaps, onEnter }: { hasMaps: boolean; onEnter: (how: Entry) => void }) {
+export default function Landing({ hasMaps, creator, onEnter }: { hasMaps: boolean; creator: boolean; onEnter: (how: Entry) => void }) {
+  const menu: MenuProps | undefined = hasMaps ? { active: 'home', creator, onMap: () => onEnter('new'), onMine: () => onEnter(creator ? 'creator' : 'trips') } : undefined;
   const start = hasMaps ? 'My maps' : 'Start a map';
   return (
-    <div className="lp">
+    <div className={'lp' + (menu ? ' lp--menu' : '')}>
       <header className="lp-nav">
         <a className="lp-brand" href="#welcome">Travel Maps</a>
+        {menu && <Menu place="top" {...menu} />}
         <a href="#creators">For creators</a>
         {ACCOUNTS && <button className="lp-link">Log in</button>}
         <button className="lp-btn lp-btn--small" onClick={() => onEnter('new')}>{start}</button>
@@ -137,6 +140,7 @@ export default function Landing({ hasMaps, onEnter }: { hasMaps: boolean; onEnte
           </ul>
         </details>
       </footer>
+      {menu && <Menu place="bottom" {...menu} />}
     </div>
   );
 }

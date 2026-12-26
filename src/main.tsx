@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
 import Landing, { type Entry } from './Landing';
-import { STORE_HASH, saveMode } from './account';
+import { STORE_HASH, loadMode, saveMode } from './account';
 import { hasSavedMaps, loadMaps, newMap, saveMaps } from './storage';
 
 // The map app is loaded only when it's needed, so the landing page opens fast.
@@ -19,6 +19,7 @@ function startsOnLanding() {
 function Root() {
   const [landing, setLanding] = useState(startsOnLanding);
   const [openStore, setOpenStore] = useState(false);
+  const [openTrips, setOpenTrips] = useState(0);
   // Once opened, the app stays loaded behind the landing page, so going there and back loses nothing.
   const [app, setApp] = useState({ opened: !landing, key: 0 });
   useEffect(() => {
@@ -45,6 +46,7 @@ function Root() {
       saveMode('traveler');
       if (how === 'new') saveMaps([newMap('My map')]);
     }
+    setOpenTrips((n) => (how === 'trips' ? n + 1 : 0));
     // Leave a step for the home page behind, so the browser's back button returns to it.
     const here = window.location.pathname + window.location.search;
     history.replaceState(null, '', here + '#welcome');
@@ -55,8 +57,8 @@ function Root() {
   };
   return (
     <>
-      {landing && <Landing hasMaps={hasSavedMaps()} onEnter={enter} />}
-      {app.opened && <div className="app-root" hidden={landing}><Suspense fallback={null}><App key={app.key} openStore={openStore} /></Suspense></div>}
+      {landing && <Landing hasMaps={hasSavedMaps()} creator={loadMode() === 'creator'} onEnter={enter} />}
+      {app.opened && <div className="app-root" hidden={landing}><Suspense fallback={null}><App key={app.key} openStore={openStore} openTrips={openTrips} /></Suspense></div>}
     </>
   );
 }

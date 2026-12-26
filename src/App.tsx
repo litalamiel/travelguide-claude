@@ -16,6 +16,7 @@ import { CreatorStats, LandingPage, LockedSheet, ModeSwitch, Studio, freeIds } f
 import HighlightImport from './Highlight';
 import { STORE_HASH, loadMode, loadStore, saveMode, saveStore } from './account';
 import { StorePage, StoreSetup } from './Store';
+import { Menu, MenuContext, type MenuProps } from './Menu';
 import { BulkReview, CollectionImport, FindOnMap, batchFromHash, collectionFrom, teachBulk, toPlaces, useBulkReader, type BulkTarget, type ReelBatch } from './Bulk';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -28,7 +29,8 @@ function Icon({ d, size = 20 }: { d: string; size?: number }) {
   );
 }
 
-export default function App({ openStore = false }: { openStore?: boolean }) {
+/** `openTrips` counts the times My trips was chosen on the home page. */
+export default function App({ openStore = false, openTrips = 0 }: { openStore?: boolean; openTrips?: number }) {
   const [maps, setMaps] = useState<TripMap[]>(loadMaps);
   // Design 1A: two accounts in one app. Each has its own maps; creator maps are the ones you sell.
   const [mode, setModeState] = useState<AccountMode>(loadMode);
@@ -67,6 +69,7 @@ export default function App({ openStore = false }: { openStore?: boolean }) {
   // Saved trips live on the map; the open one is turned into day plans from the current places.
   const [tripId, setTripId] = useState<string>();
   const [tripsOpen, setTripsOpen] = useState(false);
+  useEffect(() => { if (openTrips) setTripsOpen(true); }, [openTrips]);
   const trips = current.trips ?? [];
   const trip = trips.find((t) => t.id === tripId);
   const plan = useMemo(() => (trip ? daysFromTrip(trip, places) : undefined), [trip, places]);
@@ -301,11 +304,20 @@ export default function App({ openStore = false }: { openStore?: boolean }) {
     ? [...plan.flatMap((d) => d.places), ...plan.map((d) => d.stay).filter((h, i, a): h is Place => !!h && a.indexOf(h) === i)]
     : visible;
 
+  const menu: MenuProps = {
+    active: pageOpen || (!creator && (tripsOpen || !!plan)) ? 'mine' : 'map',
+    creator,
+    onMap: () => { setStoreOpen('none'); setLandingOpen(false); setTripsOpen(false); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setPanel('none'); },
+    onMine: () => { if (creator) { setLandingOpen(false); setStoreOpen('setup'); } else { setPanel('none'); setTripsOpen(true); } },
+  };
+
   return (
+    <MenuContext.Provider value={menu}>
     <div className="app">
       <header className={'top' + (creator ? ' top--creator' : '')}>
         <div className="top__row">
           <a className="brand" href="#welcome">Travel Maps</a>
+          <Menu place="top" {...menu} />
           <ModeSwitch mode={mode} onChange={setMode} />
           <button className="btn map-switch" onClick={() => setMapsOpen(true)} aria-haspopup="dialog">
             <span className="map-switch__name">{current.name || 'New map'}</span> <span aria-hidden="true">▾</span>
@@ -335,12 +347,10 @@ export default function App({ openStore = false }: { openStore?: boolean }) {
               </ul>
             )}
           </div>
-          {creator ? <>
-            <button className="btn" onClick={startHighlight}><span className="hide-sm">Add a highlight</span><span className="only-sm">Highlight</span></button>
-            <button className="btn btn--primary" onClick={() => setStoreOpen('setup')}>My store</button>
-          </> : <>
+          {creator ? (
+            <button className="btn btn--primary" onClick={startHighlight}><span className="hide-sm">Add a highlight</span><span className="only-sm">Highlight</span></button>
+          ) : <>
             <button className="btn" onClick={() => setPanel('import')}>Add a reel</button>
-            {trips.length > 0 && <button className="btn hide-sm" onClick={() => setTripsOpen(true)}>My trips</button>}
             <button className="btn btn--primary hide-sm" onClick={() => { setTripId(undefined); setPanel('plan'); }} disabled={!places.length}>Plan my trip</button>
           </>}
         </div>
@@ -407,7 +417,6 @@ export default function App({ openStore = false }: { openStore?: boolean }) {
 
         {!plan && !pending && !batch && !buyerView && !hlOpen && !creator && (
           <div className="fabs">
-            {trips.length > 0 && <button className="fab fab--light" onClick={() => setTripsOpen(true)}>My trips</button>}
             <button className="fab" onClick={() => setPanel('plan')} disabled={!places.length}>Plan my trip</button>
           </div>
         )}
@@ -486,11 +495,11 @@ export default function App({ openStore = false }: { openStore?: boolean }) {
               if ((maps.find((m) => m.id === id)?.places.length ?? 0) < 3) setStoreOpen('none'); else setSellOpen(true);
             }}
             onToggle={togglePublished} onNewMap={() => { setStoreOpen('none'); setMapsOpen(true); }}
-            onSee={() => setStoreOpen('page')} onClose={() => setStoreOpen('none')} />
+            onSee={() => setStoreOpen('page')} />
         )}
         {storeOpen === 'page' && (
           <StorePage store={store} maps={modeMaps} onOpen={(id) => { switchMap(id); setLandingOpen(true); }}
-            onEdit={() => setStoreOpen('setup')} onClose={() => setStoreOpen('none')} />
+            onEdit={() => setStoreOpen('setup')} />
         )}
         {sellOpen && (
           <SellPanel
@@ -521,7 +530,9 @@ export default function App({ openStore = false }: { openStore?: boolean }) {
           />
         )}
       </main>
+      <Menu place="bottom" {...menu} />
     </div>
+    </MenuContext.Provider>
   );
 }
 

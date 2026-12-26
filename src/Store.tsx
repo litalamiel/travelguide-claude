@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Avatar, finalPrice } from './Creator';
 import { formatPrice } from './Maps';
 import { fileToDataUrl } from './photos';
+import { PageMenu } from './Menu';
 import type { CreatorProfile, TripMap } from './types';
 
 const LINK = 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1';
@@ -21,26 +22,26 @@ export function instagramUrl(v?: string) {
   return h ? `https://www.instagram.com/${h}/` : undefined;
 }
 
-export function Page({ label, bar, children }: { label: string; bar: ReactNode; children: ReactNode }) {
+export function Page({ label, bar, children }: { label: string; bar?: ReactNode; children: ReactNode }) {
   return (
     <div className="page" role="dialog" aria-label={label}>
-      <div className="page__bar"><a className="brand" href="#welcome">Travel Maps</a>{bar}</div>
+      <div className="page__bar"><a className="brand" href="#welcome">Travel Maps</a><PageMenu />{bar}</div>
       <div className="page__in">{children}</div>
     </div>
   );
 }
 
 /** The creator fills in who they are and picks which maps show in the store. Saved as they type. */
-export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMap, onSee, onClose }: {
+export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMap, onSee }: {
   store: CreatorProfile; maps: TripMap[]; onChange: (s: CreatorProfile) => void;
-  onEditMap: (id: string) => void; onToggle: (id: string, on: boolean) => void; onNewMap: () => void; onSee: () => void; onClose: () => void;
+  onEditMap: (id: string) => void; onToggle: (id: string, on: boolean) => void; onNewMap: () => void; onSee: () => void;
 }) {
   const file = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState('');
   const set = (patch: Partial<CreatorProfile>) => onChange({ ...store, ...patch });
   const badInstagram = !!store.instagram?.trim() && !instagramUrl(store.instagram);
   return (
-    <Page label="Your store" bar={<button className="btn" onClick={onClose}>Back to map</button>}>
+    <Page label="Your store">
       <div className="store__top"><h1>Your store</h1><button className="btn btn--primary" onClick={onSee}>See my store</button></div>
       <div className="store__cols">
         <section className="panel">
@@ -94,12 +95,12 @@ export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMa
 }
 
 /** The creator's public page: who they are and the maps they share. */
-export function StorePage({ store, maps, onOpen, onEdit, onClose }: { store: CreatorProfile; maps: TripMap[]; onOpen: (id: string) => void; onEdit: () => void; onClose: () => void }) {
+export function StorePage({ store, maps, onOpen, onEdit }: { store: CreatorProfile; maps: TripMap[]; onOpen: (id: string) => void; onEdit: () => void }) {
   const shown = maps.filter((m) => m.listing?.published);
   const ig = instagramUrl(store.instagram);
   const name = store.name.trim() || 'Your name';
   return (
-    <Page label={`${name}, store`} bar={<><button className="btn" onClick={onEdit}>Edit store</button><button className="btn" onClick={onClose}>Back to map</button></>}>
+    <Page label={`${name}, store`} bar={<button className="btn" onClick={onEdit}>Edit store</button>}>
       <section className="panel profile">
         <Avatar profile={store} size={168} />
         <div className="profile__text">

@@ -199,7 +199,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Saved, editable trips */
 .fabs { position: absolute; right: 16px; bottom: 168px; z-index: 3; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .fabs .fab { position: static; }
-.fab--light { background: #fff; color: var(--ink); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(23,41,58,.15); }
 .itin__title { flex: 1; min-width: 0; text-align: left; border: none; background: none; padding: 0; cursor: text; display: flex; flex-direction: column; }
 .itin__title h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .itin__title small { color: var(--muted); font-size: 12px; }
@@ -976,3 +975,23 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
   .modal { padding: 22px 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .mapgrid__photo img, .toggle, .toggle span { transition: none; } }
+
+/* Menu: Home, Map, My trips or My store. Beside the name on wide screens, a bar at the bottom on smaller ones. */
+.menu__item { border: none; background: none; cursor: pointer; font-weight: 600; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.menu__item:hover { color: var(--ink); }
+.menu__item--on { color: var(--ink); }
+.menu--top { display: flex; gap: 2px; flex: none; }
+.menu--top .menu__item { padding: 9px 13px; border-radius: 99px; font-size: 15px; line-height: 1.4; }
+.menu--top .menu__item--on { background: rgba(255,255,255,.8); }
+.menu--top svg { display: none; }
+.menu--bottom { display: none; }
+.page__bar:has(.menu--top) .brand { margin-right: 0; }
+.page__bar .menu--top { margin-right: auto; }
+@media (max-width: 1180px) {
+  .menu--top { display: none; }
+  .menu--bottom { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 26; height: 66px; background: #fff; border-top: 1px solid var(--line); }
+  .menu--bottom .menu__item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; line-height: 1.2; }
+  .page__bar:has(.menu--top) .brand { margin-right: auto; }
+  .app { padding-bottom: 66px; }
+  .page { bottom: 66px; }
+}
