@@ -20,10 +20,14 @@ const duration = (blob: Blob) => new Promise<number>((res) => {
  * Clips on the left, the place being edited next to them, and the real map on the right
  * (the place shows there as a draggable preview pin).
  */
-export default function HighlightImport({ mapName, onRename, places, pending, onPreview, onPending, onAddPlace, onClose, near }: {
+export default function HighlightImport({ mapName, onRename, places, pending, onPreview, onPending, onAddPlace, onAddStories, existing, onClose, near }: {
   mapName: string; onRename: (name: string) => void; places: Place[];
   pending?: PendingPlace; onPreview: (r: SearchResult) => void; onPending: (p?: PendingPlace) => void;
   onAddPlace: (p: PendingPlace) => void; onClose: () => void; near: { lat: number; lng: number };
+  /** Add clips to a place already on the map (stories go after its current ones). */
+  onAddStories: (placeId: string, ids: string[], thumb?: string) => void;
+  /** The map already had places when the panel opened: show "Adding to" instead of a name box. */
+  existing?: boolean;
 }) {
   const [clips, setClips] = useState<Clip[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
@@ -76,6 +80,15 @@ export default function HighlightImport({ mapName, onRename, places, pending, on
   const unused = clips.filter((c) => !c.placeId);
   const thumbOf = (id: string) => clips.find((c) => c.id === id)?.thumb;
 
+  const [target, setTarget] = useState<string>();
+  const targetPlace = places.find((p) => p.id === target);
+  const addToExisting = () => {
+    if (!targetPlace) return;
+    const ids = picked;
+    onAddStories(targetPlace.id, ids, ids.map(thumbOf).find((x): x is string => !!x));
+    setClips((cs) => cs.map((c) => (ids.includes(c.id) ? { ...c, placeId: targetPlace.id } : c)));
+    setPicked([]); setTarget(undefined);
+  };
   const add = () => {
     if (!pending) return;
     const ids = picked;
@@ -101,9 +114,13 @@ export default function HighlightImport({ mapName, onRename, places, pending, on
   return (
     <aside className="hl" aria-label="Import a story highlight">
       <div className="hl__head">
-        <label className="hl__name"><span className="sr-only">Map name</span>
-          <input value={mapName} onChange={(e) => onRename(e.target.value)} placeholder="Map name, e.g. Paris" />
-        </label>
+        {existing ? (
+          <div className="hl__name hl__to"><small>Adding to</small><strong>{mapName}</strong></div>
+        ) : (
+          <label className="hl__name"><span className="sr-only">Map name</span>
+            <input value={mapName} onChange={(e) => onRename(e.target.value)} placeholder="Map name, e.g. Paris" />
+          </label>
+        )}
         {confirmClose ? (
           <span className="row hl__confirm">
             <span className="small">{unused.length} unused {unused.length === 1 ? 'clip' : 'clips'} will be removed.</span>
@@ -144,10 +161,24 @@ export default function HighlightImport({ mapName, onRename, places, pending, on
         </section>
 
         <section className="hl__place" aria-label="Place for the selected clips">
-          <div className="field-label">{places.length ? `Place ${places.length + 1}` : 'First place'}</div>
-          {!picked.length && <p className="muted small">Choose the clips of one place, then search for it.</p>}
+          <div className="field-label">{picked.length ? `${picked.length} ${picked.length === 1 ? 'clip' : 'clips'} selected` : places.length ? `Place ${places.length + 1}` : 'First place'}</div>
+          {!picked.length && <p className="muted small">Choose the clips of one place{places.length ? ', then pick it below or search for a new one' : ', then search for it'}.</p>}
           {picked.length > 0 && (
             <>
+              {places.length > 0 && (
+                <div className="hl__existing">
+                  <div className="field-label">Add them to a place on this map</div>
+                  <div className="chips">
+                    {places.map((p) => {
+                      const on = p.id === target;
+                      return <button key={p.id} className={'chip hl__pchip' + (on ? ' hl__pchip--on' : '')} aria-pressed={on} onClick={() => { setTarget(on ? undefined : p.id); onPending(undefined); setQuery(''); }}>
+                        <span className="dot" style={{ background: categoryById(p.category).color }} />{p.name}{p.stories?.length ? <small> · {p.stories.length}</small> : null}
+                      </button>;
+                    })}
+                  </div>
+                  <div className="field-label">Or a new place</div>
+                </div>
+              )}
               <div className="search hl__search">
                 <label htmlFor="hlq" className="sr-only">Where is this?</label>
                 <input id="hlq" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={pending ? pending.name : 'Search for the place'} autoComplete="off" />
@@ -155,7 +186,7 @@ export default function HighlightImport({ mapName, onRename, places, pending, on
                   <ul className="results" role="listbox">
                     {searching && <li className="results__hint">Searching…</li>}
                     {results.map((r, i) => (
-                      <li key={i}><button className="result" onClick={() => { onPreview(r); setQuery(''); setResults([]); }}>
+                      <li key={i}><button className="result" onClick={() => { setTarget(undefined); onPreview(r); setQuery(''); setResults([]); }}>
                         <span className="dot" style={{ background: categoryById(r.category).color }} />
                         <span className="result__text"><strong>{r.name}</strong><small>{r.address}</small></span>
                       </button></li>
@@ -195,8 +226,10 @@ export default function HighlightImport({ mapName, onRename, places, pending, on
                 ))}
               </div>
               <div className="row">
-                <button className="btn" onClick={() => { setPicked([]); onPending(undefined); }}>Clear</button>
-                <button className="btn btn--primary" disabled={!pending} onClick={add}>Add place{picked.length ? ` with ${picked.length} ${picked.length === 1 ? 'story' : 'stories'}` : ''}</button>
+                <button className="btn" onClick={() => { setPicked([]); setTarget(undefined); onPending(undefined); }}>Clear</button>
+                {targetPlace
+                  ? <button className="btn btn--primary" onClick={addToExisting}>Add {picked.length} {picked.length === 1 ? 'story' : 'stories'} to {targetPlace.name}</button>
+                  : <button className="btn btn--primary" disabled={!pending} onClick={add}>Add place{picked.length ? ` with ${picked.length} ${picked.length === 1 ? 'story' : 'stories'}` : ''}</button>}
               </div>
             </>
           )}
