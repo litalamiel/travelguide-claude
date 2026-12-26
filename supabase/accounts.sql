@@ -45,7 +45,7 @@ create table if not exists public.maps (
   primary key (owner, id)
 );
 
--- An older copy of a map, at most one an hour and the last 20, in case something goes wrong.
+-- An older copy of a map, at most one an hour, in case something goes wrong. Never cleaned up by itself.
 create table if not exists public.map_history (
   owner    uuid not null,
   map_id   text not null,
@@ -162,21 +162,19 @@ begin
   end if;
   if not exists (select 1 from public.map_history h where h.owner = me and h.map_id = p_id and h.saved_at > now() - interval '1 hour') then
     insert into public.map_history (owner, map_id, rev, doc) values (me, p_id, cur.rev, cur.doc) on conflict do nothing;
-    delete from public.map_history h where h.owner = me and h.map_id = p_id and h.rev not in
-      (select rev from public.map_history where owner = me and map_id = p_id order by rev desc limit 20);
   end if;
   update public.maps set name = left(p_name, 200), doc = p_doc, rev = cur.rev + 1, updated_at = now(), deleted_at = null where owner = me and id = p_id;
   return jsonb_build_object('ok', true, 'rev', cur.rev + 1);
 end $$;
 
--- Deleted maps can be brought back for 30 days. A deleted map also leaves the store; people who have it keep it.
+-- Marks a map as deleted and keeps it, so it can be brought back. Nothing here ever removes a map by itself.
+-- A deleted map also leaves the store; people who have it keep it.
 create or replace function public.delete_map(p_id text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'login_needed'; end if;
   update public.maps set deleted_at = now(), rev = rev + 1 where owner = auth.uid() and id = p_id and deleted_at is null;
   update public.listings set live = false where owner = auth.uid() and map_id = p_id;
-  delete from public.maps where owner = auth.uid() and deleted_at < now() - interval '30 days';
 end $$;
 
 -- The fields a buyer gets. Visited marks and the creator's bucket list stay private.

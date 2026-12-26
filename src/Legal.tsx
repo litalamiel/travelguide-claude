@@ -21,7 +21,7 @@ const PRIVACY: [string, string][] = [
   ['Stopping misuse', 'We keep a scrambled code of your internet address that changes every day.'],
   ['Who can see it', 'Only you see your maps, unless you put one in your store. A store shows your name, photo, short text, Instagram link and published maps to everyone. Your email is never shown. Creators don’t see the notes buyers add.'],
   ['Where it is', 'In Europe, with Supabase, which runs our database. Vercel runs the website. When you import a reel, its text and pictures go to Anthropic to find the place, and its text to a translation service. Searches go to the map services.'],
-  ['How long', 'As long as you have an account. A deleted map is removed after about 30 days. Deleting your account deletes your maps, photos and videos.'],
+  ['How long', 'As long as you have an account. We keep a map you delete, so it can be brought back. Deleting your account deletes all your maps, photos and videos for good.'],
   ['Your choices', `You can download your data or delete your account on the Account page.${BUSINESS.contact ? ` For anything else, write to ${BUSINESS.contact}.` : ''} You can also complain to the data protection office in your country.`],
   ['In your browser', 'We keep your login and a copy of your maps in your browser so the site works. We don’t sell your data, show ads or track you.'],
 ];

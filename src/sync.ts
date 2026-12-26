@@ -200,7 +200,7 @@ export async function syncOnce(uid: string, local: Local): Promise<{ handleTaken
   for (const [id, r] of remote) {
     if (r.gone || here.has(id)) continue;
     if (deleted.includes(id) && m.maps[id]?.rev === r.rev) {
-      // The account keeps it for 30 days. If another device changed it meanwhile, it comes back instead.
+      // The account keeps it, marked as deleted. If another device changed it meanwhile, it comes back instead.
       const { error } = await c.rpc('delete_map', { p_id: id });
       fail(error);
       delete m.maps[id];
