@@ -71,6 +71,14 @@ export default function App({ openStore = false }: { openStore?: boolean }) {
   const trip = trips.find((t) => t.id === tripId);
   const plan = useMemo(() => (trip ? daysFromTrip(trip, places) : undefined), [trip, places]);
   const saveTrip = (t: SavedTrip) => setMaps((ms) => ms.map((m) => (m.id === current.id ? { ...m, trips: (m.trips ?? []).some((x) => x.id === t.id) ? (m.trips ?? []).map((x) => (x.id === t.id ? t : x)) : [...(m.trips ?? []), t] } : m)));
+  // Places you add to a trip yourself (a stop or a night's hotel) also go on the bucket list.
+  const editTrip = (t: SavedTrip) => {
+    const ids = (x?: SavedTrip) => (x?.days ?? []).flatMap((d) => [...d.placeIds, ...(d.stayId ? [d.stayId] : [])]);
+    const before = new Set(ids((current.trips ?? []).find((x) => x.id === t.id)));
+    const added = new Set(ids(t).filter((id) => !before.has(id)));
+    saveTrip(t);
+    if (added.size) setPlaces((ps) => ps.map((p) => (added.has(p.id) && !p.bucket ? { ...p, bucket: true } : p)));
+  };
   const deleteTrip = (id: string) => { setMaps((ms) => ms.map((m) => (m.id === current.id ? { ...m, trips: (m.trips ?? []).filter((x) => x.id !== id) } : m))); setTripId(undefined); setActiveDay(undefined); };
   const [activeDay, setActiveDay] = useState<number>();
 
@@ -426,7 +434,7 @@ export default function App({ openStore = false }: { openStore?: boolean }) {
             key={trip.id}
             trip={trip} days={plan} places={places}
             activeDay={activeDay} onActiveDay={setActiveDay}
-            onChange={saveTrip}
+            onChange={editTrip}
             onClose={() => { setTripId(undefined); setActiveDay(undefined); }}
             onDelete={() => deleteTrip(trip.id)}
             onSelectPlace={select}
