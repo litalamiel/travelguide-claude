@@ -1009,7 +1009,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 .hl__pchip--on small { color: #cbd5e1; }
 
 /* Map switcher: the open map, a list of your maps, and + for a new one */
-.mapsw { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mapsw { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mapsw__btn { display: flex; align-items: center; gap: 10px; height: 48px; min-width: 0; padding: 0 14px 0 6px; border-radius: 99px; background: #fff; border: 1px solid var(--line); text-align: left; cursor: pointer; }
 .mapsw__btn:hover, .mapsw__plus:hover { background: var(--soft); }
 .mapsw__btn > svg { flex: none; margin-left: auto; }
@@ -1033,29 +1033,35 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 .mapsw__foot { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
 .mapsw__manage { border: none; background: none; padding: 10px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .mapsw__manage:hover { color: var(--ink); }
-.mapsw__new { top: 108px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
-/* Wide screens: the switch sits under the name, + New map under the map menu, categories beside them. */
+.mapsw__new { left: 208px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+/* Wide screens: map menu and + New map on the first row, the switch under the name, categories beside it. */
 @media (min-width: 721px) {
   .top { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto auto; gap: 8px 10px; align-items: center; }
   .top__row { display: contents; }
   .top .brand { grid-area: 1 / 1; }
   .top .menu--top { grid-area: 1 / 2; }
   .top .mode { grid-area: 2 / 1; justify-self: start; align-self: start; margin-left: -4px; }
-  .top .mapsw { grid-area: 1 / 3 / span 2; width: 200px; align-self: start; }
+  .top .mapsw { grid-area: 1 / 3; }
+  .top .mapsw__btn { width: 200px; }
   .top .search { grid-area: 1 / 4; }
   .top__row > .btn { grid-area: 1 / 5; } .top__row > .btn + .btn { grid-column: 6; }
-  .top .cats, .top .cstats { grid-column: 4 / -1; }
+  .top .cats, .top .cstats { grid-column: 1 / -1; }
+  .top:has(.mode) .cats, .top:has(.mode) .cstats { grid-column: 2 / -1; }
   .top .cats { flex-wrap: wrap; align-self: start; }
+}
+@media (min-width: 721px) and (max-width: 1040px) { /* no room for the search on the first row */
+  .top .search { grid-area: 2 / 1 / auto / -1; }
+  .top:has(.mode) .search { grid-column: 2 / -1; }
+  .top .cats, .top:has(.mode) .cats { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
   .top__row { position: relative; }
   .top .mode-wrap { flex-basis: 100%; }
   .mapsw { display: contents; }
-  .mapsw__btn { order: 1; flex: 1 1 170px; }
-  .top__row > .btn, .top--creator .top__row > .btn { order: 2; }
-  .mapsw__plus { order: 3; height: 46px; padding: 0 14px 0 12px; gap: 6px; }
-  .top .top__row .search { order: 4; flex: 1 1 200px; }
-  .mapsw__menu { right: 0; width: auto; }
-  .mapsw__new { top: 110px; }
-  .top:has(.mode) .mapsw__menu { top: 108px; max-height: calc(100dvh - 200px); } .top:has(.mode) .mapsw__new { top: 162px; }
+  .mapsw__btn { order: 1; flex: 1 1 190px; }
+  .mapsw__plus { order: 2; height: 48px; padding: 0 16px 0 12px; gap: 6px; }
+  .top .top__row .search { order: 3; flex: 1 1 200px; }
+  .top__row > .btn, .top--creator .top__row > .btn { order: 4; }
+  .mapsw__menu { left: 0; right: 0; width: auto; }
+  .top:has(.mode) .mapsw__menu { top: 108px; max-height: calc(100dvh - 200px); }
 }
