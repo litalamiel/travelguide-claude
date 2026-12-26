@@ -998,3 +998,5 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 
 /* Shown in the map's place if Google Maps can't load. */
 .map--failed { display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--ink); background: #F1F2EF; }
+/* Without the Traveler / Creator switch, phones get the map and Add a reel on one row, search below. */
+@media (max-width: 720px) { .top:not(:has(.mode)) .top__row .search { order: 7; flex-basis: 100%; } }

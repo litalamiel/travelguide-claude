@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
 import Landing, { type Entry } from './Landing';
-import { STORE_HASH, loadMode, saveMode } from './account';
+import { STORE_HASH, hasStore, loadMode, markStoreOpened, saveMode } from './account';
 import { hasSavedMaps, loadMaps, newMap, saveMaps } from './storage';
 
 // The map app is loaded only when it's needed, so the landing page opens fast.
@@ -40,6 +40,7 @@ function Root() {
     const saved = hasSavedMaps() ? loadMaps() : [];
     if (how === 'creator') {
       saveMode('creator');
+      markStoreOpened();
       setOpenStore(true);
       if (!saved.some((m) => m.creator)) saveMaps([...saved, { ...newMap('My first map'), creator: true }]);
     } else if (!saved.length) {
@@ -57,7 +58,7 @@ function Root() {
   };
   return (
     <>
-      {landing && <Landing hasMaps={hasSavedMaps()} creator={loadMode() === 'creator'} onEnter={enter} />}
+      {landing && <Landing hasMaps={hasSavedMaps()} creator={loadMode() === 'creator' && hasStore(loadMaps())} onEnter={enter} />}
       {app.opened && <div className="app-root" hidden={landing}><Suspense fallback={null}><App key={app.key} openStore={openStore} openTrips={openTrips} /></Suspense></div>}
     </>
   );

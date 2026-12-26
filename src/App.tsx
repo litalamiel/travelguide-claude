@@ -15,7 +15,7 @@ import { shortcodeOf, smartGuess, teach, type LessonDraft } from './learn';
 import { MapsPanel, SellPanel } from './Maps';
 import { CreatorStats, LandingPage, LockedSheet, ModeSwitch, Studio, freeIds } from './Creator';
 import HighlightImport from './Highlight';
-import { STORE_HASH, loadMode, loadStore, saveMode, saveStore } from './account';
+import { STORE_HASH, hasStore, loadMode, loadStore, markStoreOpened, saveMode, saveStore } from './account';
 import { StorePage, StoreSetup } from './Store';
 import { Menu, MenuContext, type MenuProps } from './Menu';
 import { BulkReview, CollectionImport, FindOnMap, batchFromHash, collectionFrom, teachBulk, toPlaces, useBulkReader, type BulkTarget, type ReelBatch } from './Bulk';
@@ -34,7 +34,12 @@ function Icon({ d, size = 20 }: { d: string; size?: number }) {
 export default function App({ openStore = false, openTrips = 0 }: { openStore?: boolean; openTrips?: number }) {
   const [maps, setMaps] = useState<TripMap[]>(loadMaps);
   // Design 1A: two accounts in one app. Each has its own maps; creator maps are the ones you sell.
-  const [mode, setModeState] = useState<AccountMode>(loadMode);
+  // Only people who opened a store can switch between the two; everyone else is a traveler.
+  const [storeOwner, setStoreOwner] = useState(() => hasStore(maps));
+  const [mode, setModeState] = useState<AccountMode>(() => {
+    if (!storeOwner) saveMode('traveler');
+    return loadMode();
+  });
   const inMode = (m: TripMap, md: AccountMode = mode) => !!m.creator === (md === 'creator');
   const [mapId, setMapId] = useState<string>(() => (maps.find((m) => inMode(m)) ?? maps[0]).id);
   const current = maps.find((m) => m.id === mapId) ?? maps.find((m) => inMode(m)) ?? maps[0];
@@ -327,7 +332,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
         <div className="top__row">
           <a className="brand" href="#welcome">Travel Maps</a>
           <Menu place="top" {...menu} />
-          <ModeSwitch mode={mode} onChange={setMode} />
+          {storeOwner && <ModeSwitch mode={mode} onChange={setMode} />}
           <button className="btn map-switch" onClick={() => setMapsOpen(true)} aria-haspopup="dialog">
             <span className="map-switch__name">{current.name || 'New map'}</span> <span aria-hidden="true">▾</span>
           </button>
@@ -335,7 +340,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
             <label htmlFor="q" className="sr-only">Search a place</label>
             <input
               id="q" value={query} onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search for a place" autoComplete="off"
+              placeholder="Search place to add" autoComplete="off"
             />
             {(results.length > 0 || searching || searchError) && (
               <ul className="results" role="listbox" aria-label="Search results">
@@ -493,7 +498,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
           <MapsPanel
             maps={modeMaps} currentId={current.id} creator={creator}
             onSwitch={switchMap} onCreate={createMap} onRename={renameMap} onDelete={deleteMap}
-            onSell={() => { setMapsOpen(false); if (creator) setSellOpen(true); else { setMode('creator'); setStoreOpen('setup'); } }}
+            onSell={() => { setMapsOpen(false); if (creator) setSellOpen(true); else { markStoreOpened(); setStoreOwner(true); setMode('creator'); setStoreOpen('setup'); } }}
             onClose={() => setMapsOpen(false)}
           />
         )}
