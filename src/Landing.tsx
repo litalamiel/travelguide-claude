@@ -6,10 +6,9 @@ import { categoryById } from './categories';
 import { SAMPLE_PLACES } from './samples';
 import type { CategoryId } from './types';
 import { Menu, type MenuProps } from './Menu';
+import { AccountButton } from './Account';
+import { cloudOn } from './cloud';
 import './landing.css';
-
-/** Turn on when sign up and log in exist. Until then the page offers the app without an account. */
-const ACCOUNTS = false;
 
 /** 'new' starts an empty map, 'sample' opens the Paris example, 'creator' opens the creator's store setup, 'trips' opens the saved trips. */
 export type Entry = 'new' | 'sample' | 'creator' | 'trips';
@@ -64,8 +63,8 @@ export default function Landing({ hasMaps, creator, onEnter }: { hasMaps: boolea
         <a className="lp-brand" href="#welcome">Travel Maps</a>
         {menu && <Menu place="top" {...menu} />}
         <a href="#creators">For creators</a>
-        {ACCOUNTS && <button className="lp-link">Log in</button>}
         <button className="lp-btn lp-btn--small" onClick={() => onEnter('new')}>{start}</button>
+        <AccountButton storeOwner={creator} onStore={() => onEnter('creator')} />
       </header>
 
       <main>
@@ -130,6 +129,7 @@ export default function Landing({ hasMaps, creator, onEnter }: { hasMaps: boolea
 
       <footer className="lp-foot">
         <span className="lp-brand">Travel Maps</span>
+        {cloudOn && <><a href="#terms">Terms</a><a href="#privacy">Privacy</a></>}
         <details>
           <summary>Photo and map credits</summary>
           <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Photos from Wikimedia Commons, resized and cropped:</p>

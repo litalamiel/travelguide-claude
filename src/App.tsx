@@ -6,6 +6,9 @@ import { analyzeCaption, findCaptionPlace, googleRef, searchPlaces, type SearchR
 import { daysFromTrip, planTrip, toTripDays, type PlanOptions } from './planner';
 import { loadMaps, newMap, saveMaps } from './storage';
 import { markMapDeleted, useSync } from './sync';
+import { AccountButton } from './Account';
+import { setAccount, useAccount } from './session';
+import { cloudOn } from './cloud';
 import type { AccountMode, CategoryId, Listing, PendingPlace, Place, SavedTrip, TripMap } from './types';
 import { Itinerary, TripsPanel } from './Trips';
 import { arrangeMeals } from './timeline';
@@ -134,7 +137,12 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
     // Show the area with this map's pins.
     if (m?.places.length) fitAll();
   };
-  const createMap = (name: string) => { const m = { ...newMap(name), ...(creator ? { creator: true } : {}) }; setMaps((ms) => [...ms, m]); switchMap(m.id); };
+  const { person } = useAccount();
+  const openStoreSetup = () => { markStoreOpened(); setStoreOwner(true); setMode('creator'); setStoreOpen('setup'); };
+  const createMap = (name: string) => {
+    // One map without an account. The next one needs a login.
+    if (cloudOn && !person && maps.some((m) => m.places.length)) { setAccount({ open: 'login' }); return; }
+    const m = { ...newMap(name), ...(creator ? { creator: true } : {}) }; setMaps((ms) => [...ms, m]); switchMap(m.id); };
   const setMode = (md: AccountMode) => {
     if (md === mode) return;
     saveMode(md); setModeState(md);
@@ -383,6 +391,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
             <button className="btn" onClick={() => setPanel('import')}>Add a reel</button>
             <button className="btn btn--primary hide-sm" onClick={() => { setTripId(undefined); setPanel('plan'); }} disabled={!places.length}>Plan my trip</button>
           </>}
+          <AccountButton storeOwner={storeOwner} onStore={openStoreSetup} />
         </div>
         {creator && <CreatorStats map={current} />}
         {places.length > 0 && <nav className="cats" aria-label="Categories">
@@ -515,7 +524,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
           <MapsPanel
             maps={modeMaps} currentId={current.id} creator={creator}
             onSwitch={switchMap} onCreate={createMap} onRename={renameMap} onDelete={deleteMap}
-            onSell={() => { setMapsOpen(false); if (creator) setSellOpen(true); else { markStoreOpened(); setStoreOwner(true); setMode('creator'); setStoreOpen('setup'); } }}
+            onSell={() => { setMapsOpen(false); if (creator) setSellOpen(true); else openStoreSetup(); }}
             onClose={() => setMapsOpen(false)}
           />
         )}

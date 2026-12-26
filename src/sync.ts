@@ -2,13 +2,14 @@
 // The browser's copy always works on its own; this sends changes up and brings changes from other devices down.
 // Two rules: nothing is overwritten without being noticed (both versions are kept), and nothing is removed from
 // this browser before the account has it.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { CreatorProfile, TripMap } from './types';
 import { backupOnce, clearClips, getClip, setClipSource } from './clips';
-import { cloud, cloudOn, downloadClip, forgetLinks, getSession, hasAgreed, mapText, publicPath, publicUrl, signedUrls, toRef, uploadClip, uploadPhoto } from './cloud';
+import { agree, cloud, cloudOn, downloadClip, forgetLinks, getSession, hasAgreed, mapText, publicPath, publicUrl, signedUrls, toRef, uploadClip, uploadPhoto } from './cloud';
 import { hasStore, loadMode, markStoreOpened, saveMode } from './account';
 import { MAPS_KEY, newId, newMap } from './storage';
 import { SAMPLE_PLACES } from './samples';
+import { forgetTick, setAccount, tickedTerms, useAccount, work } from './session';
 
 const META_KEY = 'travelmaps.cloud.v1';
 interface Meta { uid: string; maps: Record<string, { rev: number; hash: string }>; clips: string[]; store?: string; settings?: string }
@@ -88,6 +89,12 @@ async function show(doc: TripMap, uid: string): Promise<TripMap> {
   return mapText(flat, (s) => (s.startsWith('media:') ? urls.get(s.slice(6)) ?? s : s));
 }
 
+export interface MovingMap { id: string; name: string; places: number; trips: number; stories: number; cover?: string }
+const card = (m: TripMap): MovingMap => ({
+  id: m.id, name: m.name, places: m.places.length, trips: m.trips?.length ?? 0, stories: m.places.reduce((a, p) => a + (p.stories?.length ?? 0), 0),
+  cover: m.listing?.cover ?? m.places.find((p) => p.photos?.length)?.photos?.[0],
+});
+
 export interface Local {
   maps: () => TripMap[];
   setMaps: (fn: (ms: TripMap[]) => TripMap[]) => void;
@@ -114,6 +121,9 @@ export async function syncOnce(uid: string, local: Local): Promise<{ handleTaken
     await new Promise((r) => setTimeout(r));
     meta = undefined;
   }
+  const moving = meta ? [] : local.maps().filter((x) => !filler(x));
+  let moved = 0;
+  if (moving.length) setAccount({ moving: { maps: moving.map(card), done: 0 } });
   if (!meta) {
     // First time on this device: keep a full copy of the work as it was, before anything moves.
     await backupOnce({ at: new Date().toISOString(), maps: local.maps(), store: local.store() }).catch(() => undefined);
@@ -155,7 +165,9 @@ export async function syncOnce(uid: string, local: Local): Promise<{ handleTaken
     if (now) await put(now, 0);
   };
 
-  for (const map of [...local.maps()]) {
+  // The maps shown in the window go first and in that order, so its count is true.
+  for (const map of [...moving, ...local.maps().filter((x) => !moving.includes(x))]) {
+    if (moving.length && moved < moving.length) { setAccount({ moving: { maps: moving.map(card), done: moving.indexOf(map) < 0 ? moving.length : moving.indexOf(map) } }); moved++; }
     const known = m.maps[map.id], there = remote.get(map.id);
     const changed = !known || known.hash !== mapPrint(map, uid);
     if (!known && anyRemote && filler(map)) continue;
@@ -182,6 +194,7 @@ export async function syncOnce(uid: string, local: Local): Promise<{ handleTaken
     }
   }
 
+  if (moving.length) setAccount({ moving: { maps: moving.map(card), done: moving.length } });
   const deleted = loadDeleted();
   const here = new Set(local.maps().map((x) => x.id));
   for (const [id, r] of remote) {
@@ -211,6 +224,7 @@ export async function syncOnce(uid: string, local: Local): Promise<{ handleTaken
     if (JSON.stringify(fresh) !== JSON.stringify(map) && mapPrint(fresh, uid) === mapPrint(map, uid)) local.setMaps((ms) => ms.map((x) => (x === map ? fresh : x)));
   }
   saveMeta(m);
+  if (moving.length) setAccount({ moving: { maps: moving.map(card), done: moving.length, finished: true } });
   return { handleTaken, tooBig };
 }
 
@@ -257,7 +271,11 @@ export function syncNow(local: Local): Promise<SyncState> {
       const s = await getSession();
       if (!s) return { is: 'signed-out' };
       const uid = s.user.id;
-      if (!(await hasAgreed())) return { is: 'terms' };
+      if (!(await hasAgreed())) {
+        if (!tickedTerms()) return { is: 'terms' };
+        await agree();
+      }
+      forgetTick();
       const go = () => syncOnce(uid, local);
       const r = navigator.locks ? await navigator.locks.request('travelmaps-sync', go) : await go();
       if (r.handleTaken) return { is: 'error', handleTaken: true, message: 'That store address is taken. Choose another one.' };
@@ -273,15 +291,21 @@ export function syncNow(local: Local): Promise<SyncState> {
   return running;
 }
 
-/** Signs out and removes the work from this browser, but only after the account has all of it. */
-export async function signOut(local: Local): Promise<SyncState> {
-  const s = await syncNow(local);
-  if (s.is !== 'saved') return s;
-  await (await cloud()).auth.signOut({ scope: 'local' });
+/** Signs out and removes the work from this browser, but only after the account has all of it, or the person chose to lose the rest. */
+export async function signOut(local: Local, { everywhere = false, anyway = false } = {}): Promise<SyncState> {
+  if (!anyway) {
+    await running;
+    const s = await syncNow(local);
+    if (s.is !== 'saved' && s.is !== 'signed-out') return s;
+  }
+  const { error } = await (await cloud()).auth.signOut({ scope: everywhere ? 'global' : 'local' });
+  if (error && everywhere) return { is: 'error', message: 'That didn’t work. Check your connection.' };
   await clearLocal();
   return { is: 'signed-out' };
 }
 export async function clearLocal() {
+  // The login too: signing out without a connection would otherwise leave it here.
+  try { for (const k of Object.keys(localStorage)) if (/^sb-.+-auth-token/.test(k)) localStorage.removeItem(k); } catch { /* storage unavailable */ }
   for (const k of Object.keys(localStorage)) if (k.startsWith('travelmaps.')) localStorage.removeItem(k);
   forgetLinks();
   await clearClips().catch(() => undefined);
@@ -289,7 +313,8 @@ export async function clearLocal() {
 
 /** Used by the app: saves a moment after each change, and looks for changes from other devices when you come back. */
 export function useSync(maps: TripMap[], setMaps: Local['setMaps'], store: CreatorProfile, setStore: Local['setStore']) {
-  const [state, setState] = useState<SyncState>({ is: cloudOn ? 'saving' : 'off' });
+  const { person } = useAccount();
+  const signedIn = !!person;
   const now = useRef({ maps, store });
   now.current = { maps, store };
   const local = useRef<Local>({
@@ -305,16 +330,17 @@ export function useSync(maps: TripMap[], setMaps: Local['setMaps'], store: Creat
     window.clearTimeout(wait.current);
     wait.current = window.setTimeout(async () => {
       const before = now.current;
-      setState((s) => (s.is === 'saved' ? s : s.is === 'signed-out' ? s : { is: 'saving' }));
+      setAccount({ sync: { is: 'saving' } });
       const s = await syncNow(local);
-      setState(s);
+      setAccount({ sync: s });
       if (s.is === 'error' && !s.handleTaken) { tries.current++; if (tries.current < 8) run(Math.min(300000, 5000 * 2 ** tries.current)); } else tries.current = 0;
       if (s.is === 'saved' && before.maps !== now.current.maps) run(1500);
     }, delay);
   }).current;
-  useEffect(() => { if (cloudOn) run(1500); }, [maps, store, run]);
+  useEffect(() => { if (signedIn) run(1500); }, [maps, store, signedIn, run]);
+  useEffect(() => { work.local = local; work.sync = () => run(0); return () => { work.local = undefined; work.sync = undefined; }; }, [local, run]);
   useEffect(() => {
-    if (!cloudOn) return;
+    if (!signedIn) return;
     setClipSource(async (id) => { const s = await getSession(); return s ? downloadClip(id.startsWith('media:') ? id.slice(6) : `${s.user.id}/${id}`) : undefined; });
     const back = () => { if (document.visibilityState === 'visible') run(300); };
     // Another tab changed the maps: follow it, so an old tab can't put old work back.
@@ -323,6 +349,5 @@ export function useSync(maps: TripMap[], setMaps: Local['setMaps'], store: Creat
     window.addEventListener('online', back);
     window.addEventListener('storage', other);
     return () => { window.clearTimeout(wait.current); document.removeEventListener('visibilitychange', back); window.removeEventListener('online', back); window.removeEventListener('storage', other); };
-  }, [local, run]);
-  return { state, local, sync: () => run(0) };
+  }, [local, run, signedIn]);
 }

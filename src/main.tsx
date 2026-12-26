@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
 import Landing, { type Entry } from './Landing';
+import AccountWindows from './Account';
+import { comesSignedIn, useAccount, watchAccount } from './session';
 import { STORE_HASH, hasStore, loadMode, markStoreOpened, saveMode } from './account';
 import { hasSavedMaps, loadMaps, newMap, saveMaps } from './storage';
 
@@ -12,9 +14,13 @@ const App = lazy(() => import('./App'));
 /** New visitors see the landing page. Saved work or reels sent by the bookmark open the app; #welcome always shows the page. */
 function startsOnLanding() {
   const { hash } = window.location;
-  if (hash === '#welcome') return true;
+  if (['#welcome', '#terms', '#privacy'].includes(hash)) return true;
+  if (comesSignedIn()) return false;
   return !hasSavedMaps() && !hash.startsWith('#reels=');
 }
+
+// Someone new who logs in starts with their own empty map, not the Paris example.
+if (comesSignedIn() && !hasSavedMaps()) saveMaps([newMap('My map')]);
 
 function Root() {
   const [landing, setLanding] = useState(startsOnLanding);
@@ -22,6 +28,10 @@ function Root() {
   const [openTrips, setOpenTrips] = useState(0);
   // Once opened, the app stays loaded behind the landing page, so going there and back loses nothing.
   const [app, setApp] = useState({ opened: !landing, key: 0 });
+  // Signed-in work is kept up to date even while the home page is on screen, so the app loads behind it.
+  const { person } = useAccount();
+  useEffect(() => { watchAccount(); }, []);
+  useEffect(() => { if (person) setApp((a) => (a.opened ? a : { ...a, opened: true })); }, [person]);
   useEffect(() => {
     // "Travel Maps" links to #welcome. The browser's back button leaves it again.
     const go = () => {
@@ -60,6 +70,7 @@ function Root() {
     <>
       {landing && <Landing hasMaps={hasSavedMaps()} creator={loadMode() === 'creator' && hasStore(loadMaps())} onEnter={enter} />}
       {app.opened && <div className="app-root" hidden={landing}><Suspense fallback={null}><App key={app.key} openStore={openStore} openTrips={openTrips} /></Suspense></div>}
+      <AccountWindows />
     </>
   );
 }

@@ -32,3 +32,10 @@ VITE_DEV_LOGIN_PASSWORD=...
 - `vercel.json`: caching and the browser's security rules. A new outside script needs to be added there.
 
 When the terms change, change `TERMS_VERSION` in `src/cloud.ts` and `current_terms()` in the SQL together, and run that function in Supabase.
+
+## The screens
+
+- `src/session.ts`: who is signed in and which account window is open.
+- `src/Account.tsx`: login window, "Bringing your maps", account menu, Account page. `src/account.css` styles them.
+- `src/Legal.tsx`: Terms (`#terms`) and Privacy (`#privacy`). Fill in `BUSINESS` before switching login on. When the text changes in a way that matters, change `TERMS_VERSION` in `src/cloud.ts` and `current_terms()` in the database together, and everyone is asked again.
+- None of it shows until `VITE_SUPABASE_PUBLISHABLE_KEY` is set. The window offers only the logins that are switched on in Supabase.
