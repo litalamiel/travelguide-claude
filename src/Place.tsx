@@ -4,6 +4,7 @@ import { fileToDataUrl } from './photos';
 import type { CategoryId, PendingPlace, Place } from './types';
 import { langName, looksNonEnglish, translateToEnglish } from './reel';
 import { StoryPlayer } from './Stories';
+import { newClipId, saveClip, videoThumb } from './clips';
 
 function Svg({ d, size = 18 }: { d: string; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
@@ -190,6 +191,40 @@ export function ConfirmPlace({ pending, onChange, onCancel, onAdd }: { pending: 
   );
 }
 
+/** Creator maps: add story videos (saved from an Instagram highlight) straight to one place. */
+function AddStories({ place, onUpdate }: { place: Place; onUpdate: (patch: Partial<Place>) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(0);
+  const [err, setErr] = useState('');
+  const add = async (files: FileList | null) => {
+    const list = Array.from(files ?? []).filter((f) => f.type.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(f.name));
+    if (!list.length) { if (files?.length) setErr('Those files aren’t videos. Choose the story videos you downloaded.'); return; }
+    setErr(''); setBusy(list.length);
+    const ids: string[] = [];
+    let thumb: string | undefined;
+    for (const f of list) {
+      try {
+        const id = newClipId();
+        const t = await videoThumb(f);
+        await saveClip(id, f);
+        ids.push(id); thumb = thumb ?? t;
+      } catch (e) { setErr(`${f.name}: ${(e as Error).message}`); }
+      setBusy((b) => b - 1);
+    }
+    if (ids.length) onUpdate({ stories: [...(place.stories ?? []), ...ids], ...(place.photos?.length || !thumb ? {} : { photos: [thumb] }) });
+  };
+  return (
+    <div className="addstories" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}>
+      <button className="addstories__btn" onClick={() => input.current?.click()} disabled={busy > 0}>
+        <strong>{busy > 0 ? `Adding ${busy}…` : place.stories?.length ? '＋ Add more stories' : '＋ Add stories to this place'}</strong>
+        <small>Choose the story videos you saved from your highlight</small>
+      </button>
+      <input ref={input} type="file" accept="video/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
+      {err && <p className="warn small">{err}</p>}
+    </div>
+  );
+}
+
 export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, selling, creatorName }: {
   place: Place; onUpdate: (patch: Partial<Place>) => void; onRemove: () => void; onClose: () => void;
   /** Buyer's preview: no editing. */
@@ -218,6 +253,7 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
           <span><strong>{creatorName}</strong><small>{place.stories?.length ? `${place.stories.length} ${place.stories.length === 1 ? 'story' : 'stories'}` : 'No stories yet'}</small></span>
         </div>
         {place.stories?.length ? <StoryPlayer ids={place.stories} label={place.name} /> : <Carousel photos={place.photos ?? []} alt={place.name} />}
+        {selling && <AddStories place={place} onUpdate={onUpdate} />}
         {readOnly ? (place.note && <p className="detail__note">“{place.note}”</p>) : (
           <label className="field">Your note for travelers
             <textarea rows={2} value={place.note ?? ''} onChange={(e) => onUpdate({ note: e.target.value })} placeholder="e.g. go before 12, book a week ahead" />
@@ -258,7 +294,9 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
           {place.visited && <span className="tag">Visited</span>}
         </div>
       )}
+      {!!place.stories?.length && <StoryPlayer ids={place.stories} label={place.name} />}
       <Carousel photos={place.photos ?? []} alt={place.name} />
+      {selling && <AddStories place={place} onUpdate={onUpdate} />}
       {place.reel && <CaptionBlock reel={place.reel} onSave={(patch) => onUpdate({ reel: { ...place.reel, ...patch } })} />}
       {place.source !== 'reel' && (place.mustSee || place.ifTime || place.kids) && <div className="card__tags"><FlagTags place={place} /></div>}
       <PriorityControl value={place} onChange={(patch) => onUpdate(patch)} />

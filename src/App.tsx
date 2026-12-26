@@ -134,11 +134,21 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
       setMaps((ms) => [...ms, m]); setMapId(m.id); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setCats([]);
     }
   };
+  // "Add a highlight" adds to the creator map you're on; "New map" in the map menu starts a fresh one.
+  const [hlExisting, setHlExisting] = useState(false);
   const startHighlight = () => {
-    const m = { ...newMap(''), creator: true };
-    setMaps((ms) => [...ms, m]); setMapId(m.id); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setCats([]);
+    const onMap = current.creator;
+    if (!onMap) {
+      const m = { ...newMap(''), creator: true };
+      setMaps((ms) => [...ms, m]); setMapId(m.id);
+    }
+    setHlExisting(!!onMap && !!current.name.trim());
+    setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setCats([]);
     setBuyerView(false); setLandingOpen(false); setStoreOpen('none'); setPending(undefined); setHlOpen(true);
   };
+  const addStories = (placeId: string, ids: string[], thumb?: string) => setPlaces((ps) => ps.map((p) => (p.id === placeId
+    ? { ...p, stories: [...(p.stories ?? []), ...ids.filter((x) => !p.stories?.includes(x))], photos: p.photos?.length || !thumb ? p.photos : [thumb] }
+    : p)));
   const free = useMemo(() => freeIds(current), [current]);
   const creatorName = store.name.trim() || current.listing?.creatorName || 'Creator';
   const badge = useMemo(() => ({ avatar: store.avatar, letter: creatorName.replace('@', '')[0]?.toUpperCase() ?? 'C' }), [creatorName, store.avatar]);
@@ -421,6 +431,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
             pending={pending} onPending={setPending}
             onPreview={(r) => { setPending({ name: r.name, lat: r.lat, lng: r.lng, address: r.address, ...googleRef(r), category: r.category, source: 'search', photos: [] }); setFlyTo({ lat: r.lat, lng: r.lng, key: Date.now() }); }}
             onAddPlace={(p) => { setPlaces((ps) => [...ps, { ...p, id: uid() }]); setPending(undefined); fitAll(); }}
+            onAddStories={addStories} existing={hlExisting}
             onClose={() => { setHlOpen(false); fitAll(); if (!current.name.trim()) renameMap(current.id, 'Highlight map'); }} />
         )}
 

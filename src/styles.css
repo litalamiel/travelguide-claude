@@ -998,3 +998,16 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 
 /* Shown in the map's place if Google Maps can't load. */
 .map--failed { display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--ink); background: #F1F2EF; }
+
+/* Adding stories to a place, and to places already on the map from a highlight */
+.addstories__btn { width: 100%; border: 2px dashed #94a3b8; border-radius: 14px; background: #f8fafc; padding: 14px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; align-items: center; font: inherit; color: var(--ink); }
+.addstories__btn:hover { background: #f1f5f9; border-color: #64748b; }
+.addstories__btn small { color: var(--muted); font-size: 12px; }
+.hl__to { display: flex; flex-direction: column; }
+.hl__to small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.hl__to strong { font-size: 17px; }
+.hl__existing { display: flex; flex-direction: column; gap: 6px; }
+.hl__pchip { display: inline-flex; align-items: center; gap: 6px; }
+.hl__pchip small { color: var(--muted); }
+.hl__pchip--on { background: #0f2a3d; border-color: #0f2a3d; color: #fff; }
+.hl__pchip--on small { color: #cbd5e1; }
