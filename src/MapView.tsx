@@ -63,6 +63,9 @@ const TAG_ZOOM = 9;
 const kit = (googleOn ? googleKit : maplibregl) as typeof maplibregl;
 
 /** The free map draws right away; Google's code has to arrive first. */
+/** A picture address made safe inside style="…url('…')": other people's maps are shown here too. */
+const cssUrl = (u: string) => u.replace(/['"()<>\\\s]/g, (ch) => encodeURIComponent(ch).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29'));
+
 export default function MapView(props: Props) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>(googleOn ? 'loading' : 'ready');
   useEffect(() => {
@@ -173,8 +176,8 @@ function MapCanvas({ places, selectedId, onSelect, onCenterChange, plan, activeD
         (p.mustSee ? `<span class="pin__star"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="#fff"><path d="${STAR}"/></svg></span>` : '') +
         (p.kids ? `<span class="pin__kids" aria-hidden="true">${KIDS.text}</span>` : '') +
         (lockMode === 'creator' && !isFree ? '<span class="pin__paid" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3"/></svg></span>' : '') +
-        (lockMode === 'preview' && creatorBadge ? (creatorBadge.avatar ? `<span class="pin__badge" style="background-image:url('${creatorBadge.avatar}')"></span>` : `<span class="pin__badge pin__badge--letter">${creatorBadge.letter.replace(/[<>&"']/g, '')}</span>`) :
-        p.source === 'reel' ? (p.photos?.[0] ? `<span class="pin__badge" style="background-image:url('${p.photos[0]}')"></span>` : '<span class="pin__badge pin__badge--play">▶</span>') : '');
+        (lockMode === 'preview' && creatorBadge ? (creatorBadge.avatar ? `<span class="pin__badge" style="background-image:url('${cssUrl(creatorBadge.avatar)}')"></span>` : `<span class="pin__badge pin__badge--letter">${creatorBadge.letter.replace(/[<>&"']/g, '')}</span>`) :
+        p.source === 'reel' ? (p.photos?.[0] ? `<span class="pin__badge" style="background-image:url('${cssUrl(p.photos[0])}')"></span>` : '<span class="pin__badge pin__badge--play">▶</span>') : '');
       btn.addEventListener('click', (e) => { e.stopPropagation(); onSelect(p.id); });
       return new kit.Marker({ element: btn, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(m);
     });

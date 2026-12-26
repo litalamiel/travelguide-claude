@@ -19,10 +19,12 @@ const headers = (extra = {}) => ({
   ...extra,
 });
 
-async function call(path, init = {}) {
+export const dbUrl = URL_;
+
+async function call(path, init = {}, area = 'rest/v1') {
   let r;
   try {
-    r = await fetch(`${URL_}/rest/v1/${path}`, { ...init, headers: headers(init.headers) });
+    r = await fetch(`${URL_}/${area}/${path}`, { ...init, headers: headers(init.headers) });
   } catch (e) {
     // "fetch failed" alone says nothing: add the network reason (e.g. ENOTFOUND = no such address).
     const code = e?.cause?.code || e?.cause?.message || e?.message || 'unknown';
@@ -38,6 +40,27 @@ export const db = {
   select: (table, query) => call(`${table}?${query}`),
   insert: (table, rows) => call(table, { method: 'POST', body: JSON.stringify(rows), headers: { Prefer: 'return=minimal' } }),
   rpc: (fn, args) => call(`rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) }),
+};
+
+/** Whose login token this is, or undefined. */
+export async function authUser(authorization) {
+  if (!/^Bearer [\w.-]+$/.test(authorization || '')) return undefined;
+  const r = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: KEY, Authorization: authorization } });
+  const u = r.ok ? await r.json() : undefined;
+  return /^[0-9a-f-]{36}$/.test(u?.id || '') ? u : undefined;
+}
+authUser.remove = (id) => call(`admin/users/${id}`, { method: 'DELETE' }, 'auth/v1');
+
+export const storage = {
+  /** Deletes every file in a folder. */
+  async empty(bucket, folder) {
+    for (let i = 0; i < 1000; i++) {
+      const files = await call(`object/list/${bucket}`, { method: 'POST', body: JSON.stringify({ prefix: folder, limit: 500 }) }, 'storage/v1');
+      if (!files?.length) return;
+      await call(`object/${bucket}`, { method: 'DELETE', body: JSON.stringify({ prefixes: files.map((f) => `${folder}/${f.name}`) }) }, 'storage/v1');
+    }
+    throw new Error('Files are still there');
+  },
 };
 
 export const CATEGORY_IDS = ['eat', 'coffee', 'drinks', 'sights', 'views', 'nature', 'beaches', 'museums', 'shopping', 'experiences', 'stay'];

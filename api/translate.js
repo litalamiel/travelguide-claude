@@ -1,6 +1,8 @@
 // POST /api/translate  { text }  ->  { lang, text }
 // Translates a caption to English. Uses Google Translate's public web endpoint,
 // falling back to MyMemory. For production, switch to a keyed translation API.
+import { allow } from './_lib/limit.js';
+
 async function google(text) {
   const u = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(text)}`;
   const r = await fetch(u);
@@ -22,6 +24,7 @@ export default async function handler(req, res) {
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
   const text = String(body?.text || '').slice(0, 4000);
   if (!text.trim()) return res.status(400).json({ error: 'Nothing to translate' });
+  if (!await allow(req, res, 'translate', { each: 600, all: 5000 })) return undefined;
   try {
     const out = await google(text).catch(() => mymemory(text));
     if (!out.text) throw new Error('empty');

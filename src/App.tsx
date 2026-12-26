@@ -5,6 +5,7 @@ import { SEARCH_WAIT, refreshSpots } from './google';
 import { analyzeCaption, findCaptionPlace, googleRef, searchPlaces, type SearchResult } from './geocode';
 import { daysFromTrip, planTrip, toTripDays, type PlanOptions } from './planner';
 import { loadMaps, newMap, saveMaps } from './storage';
+import { markMapDeleted, useSync } from './sync';
 import type { AccountMode, CategoryId, Listing, PendingPlace, Place, SavedTrip, TripMap } from './types';
 import { Itinerary, TripsPanel } from './Trips';
 import { arrangeMeals } from './timeline';
@@ -122,6 +123,10 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
     return () => window.removeEventListener('hashchange', go);
   }, []);
   useEffect(() => { if (!saveStore(store)) setStorageWarning(true); }, [store]);
+  // Saves to the account too, once accounts are switched on and someone is signed in.
+  useSync(maps, setMaps, store, setStore);
+  // A store that just arrived from the account brings the Traveler / Creator switch with it.
+  useEffect(() => { if (!storeOwner && hasStore(maps)) setStoreOwner(true); }, [maps, store, storeOwner]);
 
   const switchMap = (id: string) => {
     setMapId(id); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setCats([]); setKidsOnly(false); setBucketOnly(false); setMapsOpen(false);
@@ -161,6 +166,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
   const badge = useMemo(() => ({ avatar: store.avatar, letter: creatorName.replace('@', '')[0]?.toUpperCase() ?? 'C' }), [creatorName, store.avatar]);
   const renameMap = (id: string, name: string) => setMaps((ms) => ms.map((m) => (m.id === id ? { ...m, name } : m)));
   const deleteMap = (id: string) => {
+    markMapDeleted(id);
     const rest = maps.filter((m) => m.id !== id);
     const own = rest.filter((m) => inMode(m));
     const next = own.length ? rest : [...rest, { ...newMap(creator ? 'My first map' : 'My map'), ...(creator ? { creator: true } : {}) }];

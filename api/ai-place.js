@@ -5,6 +5,7 @@
 // people already confirmed or fixed (from the learning memory), so it gets better as lessons pile up.
 // Needs ANTHROPIC_API_KEY in Vercel. Without it, answers { enabled: false } and the app uses its own rules.
 import Anthropic from '@anthropic-ai/sdk';
+import { allow } from './_lib/limit.js';
 import { db, cors, readBody, CATEGORY_IDS } from './_lib/db.js';
 
 export const config = { maxDuration: 60 };
@@ -84,6 +85,8 @@ export default async function handler(req, res) {
   const images = (Array.isArray(b.images) ? b.images : [])
     .map((u) => (typeof u === 'string' ? u.match(IMG) : null)).filter(Boolean).slice(0, 5);
   if (!caption.trim() && !images.length) return res.status(400).json({ error: 'Nothing to read' });
+  // Each read costs money. 400 a day covers importing a big collection.
+  if (!await allow(req, res, 'ai-place', { each: Number(process.env.AI_LIMIT_EACH) || 400, all: Number(process.env.AI_LIMIT_ALL) || 1500 })) return undefined;
 
   const lessons = await pastLessons(caption, author);
   const content = [];
