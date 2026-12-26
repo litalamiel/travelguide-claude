@@ -2,8 +2,14 @@
 // Needs SUPABASE_URL and SUPABASE_SECRET_KEY (or the older SUPABASE_SERVICE_ROLE_KEY) in Vercel.
 // Without them, `db.enabled` is false and the learning features switch off quietly.
 
-const URL_ = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-const KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+// Forgiving about how the address was pasted: spaces, no https://, a trailing /rest/v1 or slash.
+const URL_ = (() => {
+  let u = (process.env.SUPABASE_URL || '').trim().replace(/^["']|["']$/g, '');
+  if (u && !/^https?:\/\//i.test(u)) u = `https://${u}`;
+  return u.replace(/\/(rest\/v1)?\/*$/i, '').replace(/\/+$/, '');
+})();
+export const dbHost = (() => { try { return new URL(URL_).host; } catch { return URL_ ? 'not a valid address' : ''; } })();
+const KEY = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
 const headers = (extra = {}) => ({
   apikey: KEY,
@@ -14,7 +20,14 @@ const headers = (extra = {}) => ({
 });
 
 async function call(path, init = {}) {
-  const r = await fetch(`${URL_}/rest/v1/${path}`, { ...init, headers: headers(init.headers) });
+  let r;
+  try {
+    r = await fetch(`${URL_}/rest/v1/${path}`, { ...init, headers: headers(init.headers) });
+  } catch (e) {
+    // "fetch failed" alone says nothing: add the network reason (e.g. ENOTFOUND = no such address).
+    const code = e?.cause?.code || e?.cause?.message || e?.message || 'unknown';
+    throw new Error(`Can't reach ${dbHost || 'Supabase'} (${code})`);
+  }
   const text = await r.text();
   if (!r.ok) throw new Error(`Supabase ${r.status}: ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : null;
