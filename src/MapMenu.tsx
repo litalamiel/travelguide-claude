@@ -37,7 +37,7 @@ export function MapMenu({ maps, current, open, onOpen, onSwitch, onCreate, onMan
         <span className="mapsw__label"><small>Switch map</small><strong className="map-switch__name">{current.name || 'New map'}</strong></span>
         <Svg d="M6 9l6 6 6-6" size={18} />
       </button>
-      <button className="mapsw__plus" aria-label="New map" title="New map" aria-expanded={open === 'new'} onClick={() => onOpen(open === 'new' ? 'closed' : 'new')}><Svg d={PLUS} size={22} /></button>
+      <button className="mapsw__plus" aria-expanded={open === 'new'} onClick={() => onOpen(open === 'new' ? 'closed' : 'new')}><Svg d={PLUS} size={18} />New map</button>
       {open === 'list' && (
         <div className="mapsw__menu">
           <p>Your maps</p>
