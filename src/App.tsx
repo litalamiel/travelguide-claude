@@ -17,6 +17,7 @@ import { CreatorStats, LandingPage, LockedSheet, ModeSwitch, Studio, freeIds } f
 import HighlightImport from './Highlight';
 import { STORE_HASH, hasStore, loadMode, loadStore, markStoreOpened, saveMode, saveStore } from './account';
 import { StorePage, StoreSetup } from './Store';
+import { MapMenu, type MapMenuState } from './MapMenu';
 import { Menu, MenuContext, type MenuProps } from './Menu';
 import { BulkReview, CollectionImport, FindOnMap, batchFromHash, collectionFrom, teachBulk, toPlaces, useBulkReader, type BulkTarget, type ReelBatch } from './Bulk';
 
@@ -49,6 +50,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
   const setPlaces = useCallback((fn: (ps: Place[]) => Place[]) => {
     setMaps((ms) => ms.map((m) => (m.id === current.id ? { ...m, places: fn(m.places) } : m)));
   }, [current.id]);
+  const [mapMenu, setMapMenu] = useState<MapMenuState>('closed');
   const [mapsOpen, setMapsOpen] = useState(false);
   const [sellOpen, setSellOpen] = useState(false);
   const [landingOpen, setLandingOpen] = useState(false);
@@ -343,9 +345,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
           <a className="brand" href="#welcome">Travel Maps</a>
           <Menu place="top" {...menu} />
           {storeOwner && <ModeSwitch mode={mode} onChange={setMode} />}
-          <button className="btn map-switch" onClick={() => setMapsOpen(true)} aria-haspopup="dialog">
-            <span className="map-switch__name">{current.name || 'New map'}</span> <span aria-hidden="true">▾</span>
-          </button>
+          <MapMenu maps={modeMaps} current={current} open={mapMenu} onOpen={setMapMenu} onSwitch={switchMap} onCreate={createMap} onManage={() => setMapsOpen(true)} />
           <div className="search">
             <label htmlFor="q" className="sr-only">Search a place</label>
             <input
@@ -519,7 +519,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
               switchMap(id);
               if ((maps.find((m) => m.id === id)?.places.length ?? 0) < 3) setStoreOpen('none'); else setSellOpen(true);
             }}
-            onToggle={togglePublished} onNewMap={() => { setStoreOpen('none'); setMapsOpen(true); }}
+            onToggle={togglePublished} onNewMap={() => { setStoreOpen('none'); setMapMenu('new'); }}
             onSee={() => setStoreOpen('page')} />
         )}
         {storeOpen === 'page' && (
