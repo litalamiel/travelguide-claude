@@ -53,7 +53,11 @@ Production, Preview and Development, then **Deployments → ⋯ → Redeploy** t
 | `ANTHROPIC_EFFORT` (optional) | default `low` (faster); `medium` reads harder reels better |
 
 Check: open `https://travelguide-claude.vercel.app/api/learn?action=status`. It should say
-`{"memory":true,"ai":true}`.
+`{"memory":true,"ai":true,"check":"ok"}`. Otherwise `check` gives Supabase's own reason:
+- `Can't reach … (ENOTFOUND)`: wrong `SUPABASE_URL`, or the free project is paused (Supabase pauses free
+  projects after about a week with no activity; open it in the dashboard and click **Restore project**).
+- `permission denied for table reel_lessons` (code 42501): run the `grant` lines at the end of
+  `supabase/learning.sql` again (the whole file is safe to re-run).
 
 ## Teaching it day to day
 - Import reels as usual. When the pin is right, press **Add to map**: that's a confirm.

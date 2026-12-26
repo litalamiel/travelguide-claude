@@ -127,4 +127,10 @@ $$;
 revoke all on public.reel_lessons, public.reel_answers, public.creator_habits, public.accuracy_daily,
               public.accuracy_summary, public.recent_misses from anon, authenticated;
 revoke execute on function public.similar_lessons(text, text, int) from public, anon, authenticated;
+-- The app's server signs in as service_role. Newer Supabase projects don't grant it rights on
+-- tables made in the SQL Editor, so grant exactly what the server uses.
+grant usage on schema public to service_role;
+grant select, insert on public.reel_lessons to service_role;
+grant select on public.reel_answers, public.creator_habits, public.accuracy_daily,
+                public.accuracy_summary, public.recent_misses to service_role;
 grant execute on function public.similar_lessons(text, text, int) to service_role;
