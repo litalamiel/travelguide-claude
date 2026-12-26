@@ -1040,5 +1040,8 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
   .top__row { position: relative; }
   .mapsw { position: static; flex: 1 1 170px; }
   .mapsw__btn { flex: 1; max-width: none; }
+  .top:has(.mode) .mapsw { flex-basis: 100%; order: 1; } /* own row, so the name fits */
+  .top:has(.mode) .top__row .search { order: 2; }
+  .top:has(.mode) .mapsw__menu { top: auto; margin-top: 56px; }
   .mapsw__menu { right: 0; width: auto; }
 }
