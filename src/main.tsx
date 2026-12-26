@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
 import Landing, { type Entry } from './Landing';
-import { saveMode } from './account';
+import { STORE_HASH, saveMode } from './account';
 import { hasSavedMaps, loadMaps, newMap, saveMaps } from './storage';
 
 // The map app is loaded only when it's needed, so the landing page opens fast.
@@ -26,7 +26,7 @@ function Root() {
     const go = () => {
       const { hash } = window.location;
       if (hash === '#welcome') { setLanding(true); return; }
-      if (hash && !hash.startsWith('#reels=')) return; // a link within the landing page
+      if (hash && hash !== STORE_HASH && !hash.startsWith('#reels=')) return; // a link within the landing page
       const show = startsOnLanding();
       setLanding(show);
       if (!show) setApp((a) => ({ ...a, opened: true }));
@@ -45,7 +45,10 @@ function Root() {
       saveMode('traveler');
       if (how === 'new') saveMaps([newMap('My map')]);
     }
-    history.replaceState(null, '', window.location.pathname + window.location.search);
+    // Leave a step for the home page behind, so the browser's back button returns to it.
+    const here = window.location.pathname + window.location.search;
+    history.replaceState(null, '', here + '#welcome');
+    history.pushState(null, '', here);
     setLanding(false);
     // Opening a store changes the saved maps, so the app starts again from them.
     setApp((a) => ({ opened: true, key: how === 'creator' ? a.key + 1 : a.key }));

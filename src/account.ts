@@ -1,5 +1,8 @@
 import type { AccountMode, CreatorProfile, TripMap } from './types';
 
+/** Address of the store and map pages, so the browser's back button closes them. */
+export const STORE_HASH = '#store';
+
 const MODE_KEY = 'travelmaps.mode.v1';
 const STORE_KEY = 'travelmaps.store.v1';
 

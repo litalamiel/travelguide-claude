@@ -14,7 +14,7 @@ import { shortcodeOf, smartGuess, teach, type LessonDraft } from './learn';
 import { MapsPanel, SellPanel } from './Maps';
 import { CreatorStats, LandingPage, LockedSheet, ModeSwitch, Studio, freeIds } from './Creator';
 import HighlightImport from './Highlight';
-import { loadMode, loadStore, saveMode, saveStore } from './account';
+import { STORE_HASH, loadMode, loadStore, saveMode, saveStore } from './account';
 import { StorePage, StoreSetup } from './Store';
 import { BulkReview, CollectionImport, FindOnMap, batchFromHash, collectionFrom, teachBulk, toPlaces, useBulkReader, type BulkTarget, type ReelBatch } from './Bulk';
 
@@ -75,11 +75,24 @@ export default function App({ openStore = false }: { openStore?: boolean }) {
   const [activeDay, setActiveDay] = useState<number>();
 
   useEffect(() => setStorageWarning(!saveMaps(maps)), [maps]);
-  // "Travel Maps" on the store and map pages leaves for the home page, so close them for the way back.
+  // The store and map pages are a step in the browser's history: back closes them, forward opens the store again.
+  const pageOpen = storeOpen !== 'none' || landingOpen;
   useEffect(() => {
-    const home = () => { if (window.location.hash === '#welcome') { setStoreOpen('none'); setLandingOpen(false); } };
-    window.addEventListener('hashchange', home);
-    return () => window.removeEventListener('hashchange', home);
+    const here = window.location.pathname + window.location.search;
+    if (pageOpen) {
+      if (window.location.hash !== STORE_HASH) history.pushState({ page: true }, '', here + STORE_HASH);
+    } else if (window.location.hash === STORE_HASH) {
+      // Closed with a button. Step back only over a step we added ourselves.
+      if (history.state?.page) history.back(); else history.replaceState(null, '', here);
+    }
+  }, [pageOpen]);
+  useEffect(() => {
+    const go = () => {
+      if (window.location.hash === STORE_HASH) { if (loadMode() === 'creator') setStoreOpen((o) => (o === 'none' ? 'setup' : o)); }
+      else { setStoreOpen('none'); setLandingOpen(false); }
+    };
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
   }, []);
   useEffect(() => { if (!saveStore(store)) setStorageWarning(true); }, [store]);
 
