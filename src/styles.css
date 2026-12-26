@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700&family=Figtree:wght@400;500;600;700&display=swap');
 :root {
   --ink: #17293A; --muted: #52646F; --line: #D3E0E8; --bg: #E3EEF5; --soft: #EDF4F8;
   --accent: #17293A; --accent-ink: #ffffff; --gold: #C98E1F; --danger: #A8402F; --warn: #7A5410;
@@ -6,7 +6,7 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { font-family: Figtree, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+body { font-family: Figtree, Assistant, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
 button, input, select, textarea { font: inherit; color: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .muted { color: var(--muted); } .small { font-size: 13px; } .warn { color: var(--warn); font-weight: 600; }
@@ -912,12 +912,15 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 .page .store__h2 { font-size: 28px; margin: 52px 0 22px; }
 .mapgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px; }
 .mapgrid button { width: 100%; border: none; background: none; padding: 0; text-align: left; cursor: pointer; }
-.mapgrid__photo { position: relative; display: block; aspect-ratio: 1; border-radius: 22px; overflow: hidden; background: #C5D9E5; margin-bottom: 14px; }
+.mapgrid__photo { position: relative; display: block; flex: none; aspect-ratio: 1; border-radius: 22px; overflow: hidden; background: #C5D9E5; margin-bottom: 14px; }
 .mapgrid__photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s; }
 .mapgrid button:hover img { transform: scale(1.03); }
 .mapgrid__photo > span { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
 .mapgrid__photo b { background: #fff; border-radius: 8px; padding: 4px 10px; font-size: 14px; }
-.mapgrid strong { display: block; font-size: 20px; font-weight: 700; } .mapgrid small { font-size: 16px; color: var(--muted); display: block; }
+.mapgrid li { display: flex; } .mapgrid button { display: flex; flex-direction: column; }
+.mapgrid strong { font-size: 20px; font-weight: 700; text-align: start; overflow-wrap: anywhere; }
+.mapgrid small { font-size: 16px; color: var(--muted); text-align: start; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.mapgrid__more { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 15px; font-weight: 600; }
 
 .sale__hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 640px); gap: 64px; align-items: center; }
 .sale__by { display: flex; gap: 12px; align-items: center; margin-bottom: 22px; }
@@ -932,8 +935,22 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 .sale__more { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 64px; align-items: start; padding-top: 64px; }
 .page .sale__about { font-size: 20px; line-height: 1.6; color: var(--muted); margin-bottom: 32px; white-space: pre-line; }
 .sale__map { position: relative; height: 420px; border-radius: 22px; overflow: hidden; margin-bottom: 12px; }
-.sale__list li { display: flex; gap: 14px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); } .sale__list li:last-child { border-bottom: none; }
-.sale__list .ptag__ic { width: 32px; height: 32px; color: #fff; } .sale__check { background: #2F8A5B; }
+.page .sale__inside { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.sale__inside span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--bg); }
+.sale__hero h1, .sale__line, .sale__about, .sale__list li { overflow-wrap: anywhere; }
+/* The price stays in reach while the page scrolls. */
+.sale__bar { position: sticky; bottom: 0; z-index: 2; background: #fff; border-top: 1px solid var(--line); }
+.sale__bar > div { max-width: 1280px; margin: 0 auto; padding: 14px 40px; display: flex; align-items: center; gap: 14px; }
+.sale__bar strong { min-width: 0; margin-right: auto; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sale__bar .btn { height: 50px; padding: 0 26px; font-size: 16px; }
+.lines { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.lines__row { display: flex; gap: 8px; width: 100%; } .lines__row .input { flex: 1; min-width: 0; }
+.openlist { list-style: none; margin: 0; padding: 4px 14px; max-height: 220px; flex: none; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; }
+.modal p:has(+ .openlist) { margin: -12px 0 -4px; }
+.openlist label { display: flex; align-items: center; gap: 12px; padding: 9px 0; font-size: 16px; cursor: pointer; }
+.openlist input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
+.sale__list li { display: flex; gap: 14px; align-items: flex-start; padding: 11px 0; border-bottom: 1px solid var(--line); } .sale__list li:last-child { border-bottom: none; }
+.sale__list .ptag__ic { width: 32px; height: 32px; color: #fff; } .sale__check { flex: none; display: flex; color: #2F8A5B; }
 
 @media (max-width: 1100px) {
   .mapgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -945,6 +962,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
   .page__in { padding: 12px 20px 48px; }
   .page h1 { font-size: 34px; }
   .panel { padding: 24px; }
+  .sale__bar > div { padding: 10px 20px; } .sale__bar .btn { height: 46px; padding: 0 20px; }
   .store__cols, .sale__hero, .sale__more { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .store__maps li { flex-wrap: wrap; } .store__maps li > .btn { order: 3; margin-left: 100px; } .store__thumb { width: 68px; height: 68px; } .store__maps li > .btn { margin-left: 84px; }
   .profile { flex-direction: column; align-items: flex-start; gap: 18px; padding: 26px 24px; } .profile .cavatar { width: 104px !important; height: 104px !important; }
@@ -1065,3 +1083,6 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
   .mapsw__menu { left: 0; right: 0; width: auto; }
   .top:has(.mode) .mapsw__menu { top: 108px; max-height: calc(100dvh - 200px); }
 }
+
+/* Hebrew and Arabic names keep their own order next to English words and numbers. */
+.plist__count strong, .pcard strong, .mapsw strong, .studio__txt strong, .maplist strong, .detail h2, .store__name strong, .openlist span { unicode-bidi: plaintext; text-align: left; }

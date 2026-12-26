@@ -529,7 +529,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
         {sellOpen && (
           <SellPanel
             key={current.id} map={current} storeName={store.name.trim()}
-            onSave={(l) => { saveListing(l); if (!store.name.trim()) setStore((s) => ({ ...s, name: l.creatorName })); }}
+            onSave={(l, open) => { saveListing(l); if (l.price > 0) setPlaces((ps) => ps.map((p) => (!!p.free === open.has(p.id) ? p : { ...p, free: open.has(p.id) || undefined }))); if (!store.name.trim()) setStore((s) => ({ ...s, name: l.creatorName })); }}
             onPreview={() => { setSellOpen(false); setLandingOpen(true); }}
             onClose={() => setSellOpen(false)}
           />

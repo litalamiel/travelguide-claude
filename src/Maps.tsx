@@ -76,7 +76,7 @@ export function MapsPanel({ maps, currentId, creator, onSwitch, onCreate, onRena
   );
 }
 
-export function SellPanel({ map, storeName, onSave, onPreview, onClose }: { map: TripMap; storeName: string; onSave: (l: Listing) => void; onPreview: () => void; onClose: () => void }) {
+export function SellPanel({ map, storeName, onSave, onPreview, onClose }: { map: TripMap; storeName: string; onSave: (l: Listing, open: Set<string>) => void; onPreview: () => void; onClose: () => void }) {
   const l = map.listing;
   const [creatorName, setCreatorName] = useState(storeName || l?.creatorName || '');
   const [about, setAbout] = useState(l?.about ?? '');
@@ -84,36 +84,39 @@ export function SellPanel({ map, storeName, onSave, onPreview, onClose }: { map:
   const [price, setPrice] = useState(String(l?.price ?? 9));
   const [currency, setCurrency] = useState<Listing['currency']>(l?.currency ?? 'USD');
   const [cover, setCover] = useState(l?.cover);
-  const [inside, setInside] = useState((l?.inside ?? []).join('\n'));
+  const [inside, setInside] = useState(l?.inside?.length ? l.inside : ['', '', '']);
   const [code, setCode] = useState(l?.discount?.code ?? '');
   const [percent, setPercent] = useState(String(l?.discount?.percent ?? ''));
   const [ends, setEnds] = useState(l?.discount?.endsAt?.slice(0, 10) ?? '');
   const [err, setErr] = useState('');
   const coverInput = useRef<HTMLInputElement>(null);
   const priceNum = Number(price);
-  const free = freeIds(map).size;
+  // A map priced for the first time starts with three open places.
+  const [open, setOpen] = useState(() => { const f = l && l.price > 0 ? freeIds(map) : new Set(map.places.filter((p) => p.free).map((p) => p.id)); return f.size || l ? f : new Set(map.places.slice(0, 3).map((p) => p.id)); });
+  const flip = (id: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; });
+  const setLine = (i: number, v: string) => setInside((xs) => xs.map((x, j) => (j === i ? v : x)));
   const valid = creatorName.trim() && price.trim() !== '' && priceNum >= 0 && map.places.length >= 3;
 
   const build = (published: boolean): Listing => ({
     published, creatorName: creatorName.trim(), description: description.trim(), about: about.trim() || undefined, price: priceNum, currency,
     previewCount: l?.previewCount ?? 0, cover,
-    inside: inside.split('\n').map((x) => x.trim()).filter(Boolean),
+    inside: inside.map((x) => x.trim()).filter(Boolean),
     discount: Number(percent) > 0 ? { code: code.trim().toUpperCase(), percent: Math.min(90, Number(percent)), endsAt: ends ? new Date(`${ends}T23:59:59`).toISOString() : undefined } : undefined,
   });
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" role="dialog" aria-label="Sell this map" onClick={(e) => e.stopPropagation()}>
-        <div className="modal__head"><h2>{map.name}</h2><Close onClick={onClose} /></div>
+        <div className="modal__head"><h2 dir="auto">{map.name}</h2><Close onClick={onClose} /></div>
         {map.places.length < 3 && <p className="warn small">Add at least 3 places first.</p>}
         {!storeName && <label className="field">Your name
           <input value={creatorName} onChange={(e) => setCreatorName(e.target.value)} placeholder="Maya" />
         </label>}
         <label className="field">Short description
-          <input value={description} maxLength={90} onChange={(e) => setDescription(e.target.value)} placeholder="Cafés, museums and walks by the Seine." />
+          <input dir="auto" value={description} maxLength={90} onChange={(e) => setDescription(e.target.value)} placeholder="Cafés, museums and walks by the Seine." />
         </label>
         <label className="field">About this map
-          <textarea rows={3} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="Why you made it and who it’s for." />
+          <textarea dir="auto" rows={3} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="Why you made it and who it’s for." />
         </label>
         <div className="field-label">Cover photo</div>
         <div className="row cover-pick">
@@ -122,9 +125,18 @@ export function SellPanel({ map, storeName, onSave, onPreview, onClose }: { map:
           {cover && <button className="btn btn--small btn--danger" onClick={() => { setCover(undefined); }}>Remove</button>}
           <input ref={coverInput} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { setCover(await fileToDataUrl(f, 1200)); } catch (x) { setErr((x as Error).message); } }} />
         </div>
-        <label className="field">What’s inside, one line each
-          <textarea rows={3} value={inside} onChange={(e) => setInside(e.target.value)} placeholder={'My favorite hotels\nWhere to eat breakfast'} />
-        </label>
+        <div className="field-label">What’s inside</div>
+        <div className="lines">
+          {inside.map((x, i) => (
+            <div key={i} className="lines__row">
+              <input className="input" dir="auto" aria-label={`What’s inside, line ${i + 1}`} value={x} maxLength={120} placeholder={['My favorite hotels', 'Where to eat breakfast', 'The best views'][i] ?? 'One more thing'}
+                autoFocus={i > 2 && i === inside.length - 1 && !x} onChange={(e) => setLine(i, e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && x.trim() && i === inside.length - 1) { e.preventDefault(); setInside((xs) => [...xs, '']); } }} />
+              <button className="icon-btn" aria-label={`Remove line ${i + 1}`} onClick={() => setInside((xs) => xs.filter((_, j) => j !== i))}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+            </div>
+          ))}
+          <button className="btn btn--small" onClick={() => setInside((xs) => [...xs, ''])}>Add a line</button>
+        </div>
         <div className="grid2">
           <label className="field">Price (0 is free)
             <input type="number" min={0} step={0.5} value={price} onChange={(e) => setPrice(e.target.value)} />
@@ -141,12 +153,20 @@ export function SellPanel({ map, storeName, onSave, onPreview, onClose }: { map:
           <label className="field">% off<input type="number" min={0} max={90} value={percent} onChange={(e) => setPercent(e.target.value)} placeholder="20" /></label>
           <label className="field">Ends<input type="date" value={ends} onChange={(e) => setEnds(e.target.value)} /></label>
         </div>
-        <p className="muted small">{priceNum > 0 ? `${free} of ${map.places.length} places are open in the preview. Choose them on each place.` : 'All places are open on a free map.'}</p>
+        {priceNum > 0 ? <>
+          <div className="field-label">Open places in the preview <span className="muted">{open.size} of {map.places.length}</span></div>
+          <p className="muted small">People see these before they buy. The rest are locked.</p>
+          <ul className="openlist">
+            {map.places.map((p) => (
+              <li key={p.id}><label><input type="checkbox" checked={open.has(p.id)} onChange={() => flip(p.id)} /><span dir="auto">{p.name}</span></label></li>
+            ))}
+          </ul>
+        </> : <p className="muted small">All places are open on a free map.</p>}
         {err && <p className="warn small">{err}</p>}
         <div className="row">
-          {l?.published && <button className="btn btn--danger" onClick={() => { onSave(build(false)); onClose(); }}>Take out of store</button>}
-          <button className="btn" disabled={!valid} onClick={() => { onSave(build(l?.published ?? false)); onPreview(); }}>See page</button>
-          <button className="btn btn--primary" disabled={!valid} onClick={() => { onSave(build(true)); onClose(); }}>{l?.published ? 'Save' : 'Add to store'}</button>
+          {l?.published && <button className="btn btn--danger" onClick={() => { onSave(build(false), open); onClose(); }}>Take out of store</button>}
+          <button className="btn" disabled={!valid} onClick={() => { onSave(build(l?.published ?? false), open); onPreview(); }}>See page</button>
+          <button className="btn btn--primary" disabled={!valid} onClick={() => { onSave(build(true), open); onClose(); }}>{l?.published ? 'Save' : 'Add to store'}</button>
         </div>
       </div>
     </div>

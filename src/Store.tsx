@@ -22,11 +22,12 @@ export function instagramUrl(v?: string) {
   return h ? `https://www.instagram.com/${h}/` : undefined;
 }
 
-export function Page({ label, bar, children }: { label: string; bar?: ReactNode; children: ReactNode }) {
+export function Page({ label, bar, foot, children }: { label: string; bar?: ReactNode; foot?: ReactNode; children: ReactNode }) {
   return (
     <div className="page" role="dialog" aria-label={label}>
       <div className="page__bar"><a className="brand" href="#welcome">Travel Maps</a><PageMenu />{bar}</div>
       <div className="page__in">{children}</div>
+      {foot}
     </div>
   );
 }
@@ -55,13 +56,13 @@ export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMa
           </div>
           {err && <p className="warn small">{err}</p>}
           <label className="field">Name
-            <input value={store.name} onChange={(e) => set({ name: e.target.value, ...(!store.handle || store.handle === toHandle(store.name) ? { handle: toHandle(e.target.value) } : {}) })} placeholder="Maya" />
+            <input dir="auto" value={store.name} onChange={(e) => set({ name: e.target.value, ...(!store.handle || store.handle === toHandle(store.name) ? { handle: toHandle(e.target.value) } : {}) })} placeholder="Maya" />
           </label>
           <label className="field">Store link
             <span className="store__link"><span>{window.location.host}/</span><input value={store.handle ?? ''} onChange={(e) => set({ handle: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30) })} placeholder="maya" /></span>
           </label>
           <label className="field">About you
-            <textarea rows={3} maxLength={200} value={store.bio ?? ''} onChange={(e) => set({ bio: e.target.value })} placeholder="I live in Paris and travel every month." />
+            <textarea dir="auto" rows={3} maxLength={200} value={store.bio ?? ''} onChange={(e) => set({ bio: e.target.value })} placeholder="I live in Paris and travel every month." />
           </label>
           <label className="field">Instagram
             <input value={store.instagram ?? ''} onChange={(e) => set({ instagram: e.target.value })} placeholder="@name or profile link" />
@@ -79,7 +80,7 @@ export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMa
               return (
                 <li key={m.id}>
                   <span className="store__thumb">{cover && <img src={cover} alt="" />}</span>
-                  <span className="store__name"><strong>{m.name || 'Untitled map'}</strong><small>{count(m.places.length)} · {m.places.length < 3 ? 'Add at least 3' : m.listing ? formatPrice(finalPrice(m.listing)) : 'No price yet'}</small></span>
+                  <span className="store__name"><strong dir="auto">{m.name || 'Untitled map'}</strong><small>{count(m.places.length)} · {m.places.length < 3 ? 'Add at least 3' : m.listing ? formatPrice(finalPrice(m.listing)) : 'No price yet'}</small></span>
                   <button className="btn" onClick={() => onEditMap(m.id)}>{m.places.length < 3 ? 'Add places' : m.listing ? 'Edit' : 'Set price'}</button>
                   <button className={'toggle' + (on ? ' toggle--on' : '')} role="switch" aria-checked={on} aria-label={`Show ${m.name} in your store`} disabled={!ready} onClick={() => onToggle(m.id, !on)}><span /></button>
                 </li>
@@ -104,8 +105,8 @@ export function StorePage({ store, maps, onOpen, onEdit }: { store: CreatorProfi
       <section className="panel profile">
         <Avatar profile={store} size={168} />
         <div className="profile__text">
-          <h1>{name}</h1>
-          {store.bio && <p>{store.bio}</p>}
+          <h1 dir="auto">{name}</h1>
+          {store.bio && <p dir="auto">{store.bio}</p>}
           {ig && <a className="btn" href={ig} target="_blank" rel="noreferrer"><Svg d={INSTAGRAM} /> Instagram</a>}
         </div>
         <button className="btn profile__share" disabled title="Sharing starts once accounts are ready"><Svg d={LINK} /> Share</button>
@@ -119,8 +120,9 @@ export function StorePage({ store, maps, onOpen, onEdit }: { store: CreatorProfi
               <li key={m.id}>
                 <button onClick={() => onOpen(m.id)}>
                   <span className="mapgrid__photo">{cover && <img src={cover} alt="" />}<span><b>{count(m.places.length)}</b><b>{formatPrice(finalPrice(m.listing!))}</b></span></span>
-                  <strong>{m.name}</strong>
-                  {m.listing!.description && <small>{m.listing!.description}</small>}
+                  <strong dir="auto">{m.name}</strong>
+                  {m.listing!.description && <small dir="auto">{m.listing!.description}</small>}
+                  <span className="mapgrid__more">See details <Svg d="M5 12h14M13 6l6 6-6 6" size={16} /></span>
                 </button>
               </li>
             );

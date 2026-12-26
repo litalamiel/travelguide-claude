@@ -117,12 +117,17 @@ export function LandingPage({ map, profile, onPreview, onEdit, onClose }: { map:
   const isFree = price.price <= 0;
   const locked = map.places.length - free.size;
   return (
-    <Page label={map.name} bar={<>{onEdit && <button className="btn" onClick={onEdit}>Edit page</button>}<button className="btn" onClick={onClose}>Close</button></>}>
+    <Page label={map.name} foot={
+      <div className="sale__bar"><div>
+        <Avatar profile={profile} size={44} /><strong dir="auto">{map.name}</strong>
+        <button className="btn btn--primary" disabled>{isFree ? 'Get the map' : `Buy for ${formatPrice(price)}`}</button>
+      </div></div>
+    } bar={<>{onEdit && <button className="btn" onClick={onEdit}>Edit page</button>}<button className="btn" onClick={onClose}>Close</button></>}>
       <div className="sale__hero">
         <div>
           <div className="sale__by"><Avatar profile={profile} size={44} /><strong>{profile.name}</strong></div>
-          <h1>{map.name}</h1>
-          {l.description && <p className="sale__line">{l.description}</p>}
+          <h1 dir="auto">{map.name}</h1>
+          {l.description && <p className="sale__line" dir="auto">{l.description}</p>}
           <p className="sale__price">{live && <s>{formatPrice(l)}</s>}<b>{formatPrice(price)}</b> {map.places.length} places{stories ? ` · ${stories} ${stories === 1 ? 'story' : 'stories'}` : ''}</p>
           {live && (
             <div className="sale__deal">
@@ -140,17 +145,17 @@ export function LandingPage({ map, profile, onPreview, onEdit, onClose }: { map:
       </div>
       <div className="sale__more">
         <div>
-          {l.about && <p className="sale__about">{l.about}</p>}
+          {l.about && <p className="sale__about" dir="auto">{l.about}</p>}
           <div className="sale__map">
             <MapView places={map.places} lockMode="preview" freeSet={free} creatorBadge={badge} fitKey={fit} onSelect={nothing} onCenterChange={nothing} embed />
           </div>
           {locked > 0 && <p className="muted">{free.size ? `${free.size} ${free.size === 1 ? 'place is' : 'places are'} open. The rest open when you buy.` : 'The places open when you buy.'}</p>}
         </div>
         <section className="panel">
-          <h2>What’s inside</h2>
+          <h2 className="sale__inside"><span><Svg d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" size={24} w={2} /></span>What’s inside</h2>
           <ul className="sale__list">
-            {inside.map((x, i) => <li key={i}><span className="ptag__ic sale__check"><Svg d="M5 12l5 5 9-10" size={15} /></span>{x}</li>)}
-            {counts.map(({ c, n }) => <li key={c.id}><span className="ptag__ic" style={{ background: c.color }}><Svg d={c.icon} size={17} /></span><span><b>{n}</b> {ONE[c.id]?.[n === 1 ? 0 : 1] ?? c.label.toLowerCase()}</span></li>)}
+            {inside.map((x, i) => <li key={i} dir="auto"><span className="sale__check"><Svg d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.2l2.8 2.8L16 9.6" size={24} w={1.8} /></span><span>{x}</span></li>)}
+            {!inside.length && counts.map(({ c, n }) => <li key={c.id}><span className="ptag__ic" style={{ background: c.color }}><Svg d={c.icon} size={17} /></span><span><b>{n}</b> {ONE[c.id]?.[n === 1 ? 0 : 1] ?? c.label.toLowerCase()}</span></li>)}
           </ul>
         </section>
       </div>
