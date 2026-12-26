@@ -3,7 +3,7 @@
 // 2. Claude reads the caption and pictures (/api/ai-place), seeing similar past fixes first.
 // 3. Every confirm, fix or "Not this one" is sent back as a lesson.
 // All of it switches off quietly when the server has no Supabase / Anthropic keys.
-import { findCaptionPlace, type SearchResult } from './geocode';
+import { distKm, findCaptionPlace, sameName, searchFree, type SearchResult } from './geocode';
 import type { CategoryId, PendingPlace } from './types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
@@ -116,14 +116,29 @@ export async function smartGuess(input: { code: string; caption: string; caption
 const placeOf = (p?: { name: string; lat: number; lng: number; category: CategoryId; address?: string; osm?: string; cc?: string }) =>
   p ? { name: p.name, lat: p.lat, lng: p.lng, category: p.category, address: p.address, osm: p.osm, cc: p.cc } : undefined;
 
+type Taught = Pick<PendingPlace, 'name' | 'lat' | 'lng' | 'category' | 'address' | 'placeId'>;
+/**
+ * The shared memory keeps places for good, which Google's terms don't allow for its results.
+ * So a place found with Google is remembered as the same place on OpenStreetMap, or not at all.
+ */
+async function openVersion(p?: Taught): Promise<Taught | undefined> {
+  if (!p?.placeId) return p;
+  const same = await searchFree(p.name, p, [], 10).then((rs) => rs.find((r) => sameName(r.name, p.name) && distKm(r, p) < 0.5)).catch(() => undefined);
+  return same && { ...same, category: p.category };
+}
+
 /** Send one lesson: what the app guessed and what the user kept (nothing = turned down). Never blocks the app. */
-export async function teach(draft: LessonDraft, final?: Pick<PendingPlace, 'name' | 'lat' | 'lng' | 'category' | 'address'>) {
+export async function teach(draft: LessonDraft, kept?: Taught) {
   if (!(await learnStatus()).memory) return;
+  const final = await openVersion(kept);
+  if (kept && !final) return; // sending nothing would read as "turned down"
+  const guess = draft.guess?.placeId && draft.guess.placeId === kept?.placeId ? { ...final!, category: draft.guess.category } : await openVersion(draft.guess);
+  if (draft.guess && !guess) return;
   const thumb = draft.cover ? await shrink(draft.cover, 256, 0.7) : undefined;
   const body = JSON.stringify({
     shortcode: draft.shortcode, author: draft.author, caption: draft.caption, captionEn: draft.captionEn,
     thumb, flow: draft.flow ?? 'single', method: draft.method,
-    guess: placeOf(draft.guess), final: placeOf(final as SearchResult | undefined), ai: draft.ai,
+    guess: placeOf(guess), final: placeOf(final as SearchResult | undefined), ai: draft.ai,
     clientId: clientId(), appVersion: APP_VERSION,
   });
   fetch(`${API_BASE}/api/learn?action=log`, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: draft.flow !== 'bulk' && body.length < 60000 }).catch(() => {});

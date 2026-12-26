@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import type { CategoryId, DayPlan, PendingPlace, Place } from './types';
 import { KIDS, STAR, categoryById } from './categories';
+import { googleOn, loadGoogle, onGoogleRefused } from './google';
+import { googleKit } from './googleMap';
 
 // Free OpenStreetMap vector tiles from OpenFreeMap — no API key, live and zoomable.
-// To switch to Google Maps later, replace this component (see README).
+// With a Google key and a look switched on (src/google.ts), the same component draws on Google Maps instead.
 export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
 /** Natural map colors: light gray land, blue water, green parks. */
@@ -57,7 +59,26 @@ interface Props {
 
 const TAG_ZOOM = 9;
 
-export default function MapView({ places, selectedId, onSelect, onCenterChange, plan, activeDay, flyTo, preview, onPreviewMove, bulk, bulkFocus, onBulkSelect, onBulkMove, lockMode, freeSet, onLocked, creatorBadge, fitKey, embed = false }: Props) {
+// The Google kit answers the same calls as MapLibre, as far as this file uses them.
+const kit = (googleOn ? googleKit : maplibregl) as typeof maplibregl;
+
+/** The free map draws right away; Google's code has to arrive first. */
+export default function MapView(props: Props) {
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>(googleOn ? 'loading' : 'ready');
+  useEffect(() => {
+    if (!googleOn) return;
+    let alive = true;
+    const fail = () => { if (alive) setState('failed'); };
+    loadGoogle().then(() => { if (alive) setState((s) => (s === 'loading' ? 'ready' : s)); }, fail);
+    const off = onGoogleRefused(fail);
+    return () => { alive = false; off(); };
+  }, []);
+  if (state === 'failed') return <div className="map map--failed" role="status">The map can’t load right now. Your places are safe.</div>;
+  if (state === 'loading') return <div className="map" />;
+  return <MapCanvas {...props} />;
+}
+
+function MapCanvas({ places, selectedId, onSelect, onCenterChange, plan, activeDay, flyTo, preview, onPreviewMove, bulk, bulkFocus, onBulkSelect, onBulkMove, lockMode, freeSet, onLocked, creatorBadge, fitKey, embed = false }: Props) {
   const lockedRef = useRef(onLocked);
   lockedRef.current = onLocked;
   const bulkMarkers = useRef<maplibregl.Marker[]>([]);
@@ -78,7 +99,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
 
   useEffect(() => {
     if (!el.current) return;
-    const m = new maplibregl.Map({
+    const m = new kit.Map({
       container: el.current,
       style: MAP_STYLE,
       center: [2.33, 48.862],
@@ -87,13 +108,16 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
       cooperativeGestures: embed,
       attributionControl: { compact: true },
     });
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
-    m.addControl(new maplibregl.GeolocateControl({}), 'top-left');
+    if (!googleOn) {
+      m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
+      m.addControl(new maplibregl.GeolocateControl({}), 'top-left');
+    }
     m.on('moveend', () => { const c = m.getCenter(); onCenterChange({ lat: c.lat, lng: c.lng }); });
     // Color the map before its first tiles draw, so it never shows in gray first.
     m.on('style.load', () => tintMap(m));
     m.on('load', () => {
       loaded.current = true;
+      if (googleOn) { m.fire('routes:refresh'); return; }
       m.addSource('routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       m.addLayer({
         id: 'routes', type: 'line', source: 'routes',
@@ -133,7 +157,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
         lk.setAttribute('aria-label', 'Locked place');
         lk.innerHTML = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3"/></svg>';
         lk.addEventListener('click', (e) => { e.stopPropagation(); lockedRef.current?.(); });
-        return new maplibregl.Marker({ element: lk, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(m);
+        return new kit.Marker({ element: lk, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(m);
       }
       const dayIndex = plan?.findIndex((d) => d.places.some((q) => q.id === p.id)) ?? -1;
       const stop = dayIndex >= 0 ? plan![dayIndex].places.findIndex((q) => q.id === p.id) + 1 : 0;
@@ -152,7 +176,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
         (lockMode === 'preview' && creatorBadge ? (creatorBadge.avatar ? `<span class="pin__badge" style="background-image:url('${creatorBadge.avatar}')"></span>` : `<span class="pin__badge pin__badge--letter">${creatorBadge.letter.replace(/[<>&"']/g, '')}</span>`) :
         p.source === 'reel' ? (p.photos?.[0] ? `<span class="pin__badge" style="background-image:url('${p.photos[0]}')"></span>` : '<span class="pin__badge pin__badge--play">▶</span>') : '');
       btn.addEventListener('click', (e) => { e.stopPropagation(); onSelect(p.id); });
-      return new maplibregl.Marker({ element: btn, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(m);
+      return new kit.Marker({ element: btn, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(m);
     });
     layoutTags();
   }, [places, selectedId, plan, activeDay, onSelect, lockMode, freeSet, creatorBadge]);
@@ -192,7 +216,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
   useEffect(() => {
     const m = map.current;
     if (!m || !fitKey || !places.length) return;
-    const b = new maplibregl.LngLatBounds();
+    const b = new kit.LngLatBounds();
     // Every pin, so the zoom level depends on how spread out the map's pins are.
     places.forEach((p) => b.extend([p.lng, p.lat]));
     fitRef.current = () => {
@@ -222,7 +246,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
       btn.innerHTML = `<span class="pin__shape" style="background:${b.sure || b.keep ? c.color : '#fff'};${b.sure || b.keep ? '' : `border-color:${c.color}`}"></span><span class="pin__inner"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${b.sure || b.keep ? '#fff' : c.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${c.icon}"/></svg></span>`;
       btn.addEventListener('click', (e) => { e.stopPropagation(); bulkSelect.current?.(b.key); });
       const drag = b.key === bulkFocus && !!bulkMove.current;
-      const mk = new maplibregl.Marker({ element: btn, anchor: 'center', draggable: drag }).setLngLat([b.lng, b.lat]).addTo(m);
+      const mk = new kit.Marker({ element: btn, anchor: 'center', draggable: drag }).setLngLat([b.lng, b.lat]).addTo(m);
       if (drag) mk.on('dragend', () => { const ll = mk.getLngLat(); bulkMove.current?.(b.key, ll.lat, ll.lng); });
       return mk;
     });
@@ -233,7 +257,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
   useEffect(() => {
     const m = map.current;
     if (!m || !bulk?.length) return;
-    const b = new maplibregl.LngLatBounds();
+    const b = new kit.LngLatBounds();
     bulk.forEach((p) => b.extend([p.lng, p.lat]));
     const phone = window.innerWidth <= 720;
     m.fitBounds(b, { padding: phone ? { top: 60, bottom: Math.round(window.innerHeight * 0.5), left: 40, right: 40 } : { top: 80, bottom: 80, left: 420, right: 80 }, maxZoom: 13, duration: 600 });
@@ -245,15 +269,16 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
     const m = map.current;
     if (!m) return;
     const draw = () => {
+      const lines = (plan ?? []).map((d, i) => ({
+        color: DAY_COLORS[i % DAY_COLORS.length], width: activeDay === d.day ? 5 : 3, opacity: !activeDay || activeDay === d.day ? 0.9 : 0.25,
+        path: [...d.places, ...(d.stay ? [d.stay] : [])].map((p): [number, number] => [p.lng, p.lat]),
+      })).filter((l) => l.path.length > 1);
+      if (googleOn) { (m as unknown as InstanceType<typeof googleKit.Map>).drawRoutes(lines); return; }
       const src = m.getSource('routes') as maplibregl.GeoJSONSource | undefined;
       if (!src) return;
       src.setData({
         type: 'FeatureCollection',
-        features: (plan ?? []).map((d, i) => ({
-          type: 'Feature' as const,
-          properties: { color: DAY_COLORS[i % DAY_COLORS.length], width: activeDay === d.day ? 5 : 3, opacity: !activeDay || activeDay === d.day ? 0.9 : 0.25 },
-          geometry: { type: 'LineString' as const, coordinates: [...d.places, ...(d.stay ? [d.stay] : [])].map((p) => [p.lng, p.lat]) },
-        })).filter((f) => f.geometry.coordinates.length > 1),
+        features: lines.map(({ path, ...properties }) => ({ type: 'Feature' as const, properties, geometry: { type: 'LineString' as const, coordinates: path } })),
       });
     };
     if (loaded.current) draw(); else m.once('routes:refresh', draw);
@@ -265,7 +290,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
     if (!m || !plan?.length) return;
     const pts = (activeDay ? plan.filter((d) => d.day === activeDay) : plan).flatMap((d) => [...d.places, ...(d.stay ? [d.stay] : [])]);
     if (!pts.length) return;
-    const b = new maplibregl.LngLatBounds();
+    const b = new kit.LngLatBounds();
     pts.forEach((p) => b.extend([p.lng, p.lat]));
     m.fitBounds(b, { padding: 90, maxZoom: 15, duration: 600 });
   }, [plan, activeDay]);
@@ -281,7 +306,7 @@ export default function MapView({ places, selectedId, onSelect, onCenterChange, 
     const el = document.createElement('div');
     el.className = 'pin pin--preview';
     el.innerHTML = `<span class="pin__halo"></span><span class="pin__shape" style="background:${c.color}"></span><span class="pin__inner"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${c.icon}"/></svg></span><span class="pin__label">Drag to adjust</span>`;
-    const mk = new maplibregl.Marker({ element: el, anchor: 'center', draggable: true }).setLngLat([preview.lng, preview.lat]).addTo(m);
+    const mk = new kit.Marker({ element: el, anchor: 'center', draggable: true }).setLngLat([preview.lng, preview.lat]).addTo(m);
     mk.on('dragend', () => { const ll = mk.getLngLat(); moveRef.current?.(ll.lat, ll.lng); });
     previewMarker.current = mk;
     // eslint-disable-next-line react-hooks/exhaustive-deps

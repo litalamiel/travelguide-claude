@@ -9,6 +9,10 @@ export interface Place {
   lng: number;
   category: CategoryId;
   address?: string;
+  /** Google's id for the place, when it was found with Google. */
+  placeId?: string;
+  /** When the spot came from Google (ms). Unset once the user moves the pin: the spot is then their own. */
+  googleAt?: number;
   note?: string;
   mustSee?: boolean;
   /** "If you have time": only added to a day that has room and passes nearby. */

@@ -1,4 +1,5 @@
 import { guessCategory } from './categories';
+import { googleOn, searchGoogle } from './google';
 import type { CategoryId } from './types';
 
 export interface SearchResult {
@@ -11,10 +12,16 @@ export interface SearchResult {
   osm?: string;
   /** Two-letter country code, e.g. "AT". */
   cc?: string;
+  /** Set on Google results only (see Place). */
+  placeId?: string;
+  googleAt?: number;
 }
 
+/** The parts of a result a saved place keeps from Google. */
+export const googleRef = (r: Pick<SearchResult, 'placeId' | 'googleAt'>) => (r.placeId ? { placeId: r.placeId, googleAt: r.googleAt } : {});
+
 // Photon (by Komoot) is a free, keyless OpenStreetMap geocoder. It is fine for a
-// prototype; for production we swap this for Google Places (see README).
+// prototype. With Google switched on (src/google.ts) it's only the backup.
 // Photon (OpenStreetMap search) is the main search. When it's down or busy, OpenStreetMap's
 // Nominatim is used instead: stricter (every word must match) and limited to one search a second.
 let photonDownUntil = 0;
@@ -45,6 +52,15 @@ async function searchNominatim(query: string, osmTags: string[], limit: number):
 }
 
 export async function searchPlaces(query: string, near?: { lat: number; lng: number }, osmTags: string[] = [], limit = 6): Promise<SearchResult[]> {
+  if (googleOn) {
+    // Over the monthly limit or offline: the free search answers instead.
+    try { return await searchGoogle(query, near, osmTags, limit); } catch { /* fall through */ }
+  }
+  return searchFree(query, near, osmTags, limit);
+}
+
+/** OpenStreetMap search. */
+export async function searchFree(query: string, near?: { lat: number; lng: number }, osmTags: string[] = [], limit = 6): Promise<SearchResult[]> {
   if (Date.now() < photonDownUntil) return searchNominatim(query, osmTags, limit);
   const params = new URLSearchParams({ q: query, limit: String(limit), lang: 'en' });
   osmTags.forEach((t) => params.append('osm_tag', t));

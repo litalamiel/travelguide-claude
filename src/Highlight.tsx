@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES, KIDS, categoryById } from './categories';
 import { deleteClip, newClipId, saveClip, videoThumb } from './clips';
 import { searchPlaces, type SearchResult } from './geocode';
+import { SEARCH_WAIT } from './google';
 import type { CategoryId, PendingPlace, Place } from './types';
 
 export interface Clip { id: string; thumb: string; seconds: number; placeId?: string }
@@ -43,7 +44,7 @@ export default function HighlightImport({ mapName, onRename, places, pending, on
       setSearching(true);
       try { setResults(await searchPlaces(q, near)); } catch { setResults([]); }
       setSearching(false);
-    }, 350);
+    }, SEARCH_WAIT);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);

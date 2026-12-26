@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES, categoryById } from './categories';
 import { Carousel } from './Place';
 import { englishFor, keyFrames } from './reel';
-import { analyzeCaption, countryOf, distKm, findCaptionPlace, sameName, searchPlaces, type SearchResult } from './geocode';
+import { analyzeCaption, countryOf, distKm, findCaptionPlace, googleRef, sameName, searchPlaces, type SearchResult } from './geocode';
 import { fileToDataUrl } from './photos';
 import type { CategoryId, Place } from './types';
+import { SEARCH_WAIT } from './google';
 import { smartGuess, teach, type LessonDraft } from './learn';
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
@@ -250,7 +251,7 @@ export function toPlaces(places: BulkPlace[], reels: BulkReel[], uid: () => stri
     const m = p.matches[p.choice];
     const d = reels.find((r) => r.code === p.code)?.data ?? {};
     return {
-      id: uid(), name: m.name, lat: m.lat, lng: m.lng, address: m.address, category: p.category ?? m.category,
+      id: uid(), name: m.name, lat: m.lat, lng: m.lng, address: m.address, ...googleRef(m), category: p.category ?? m.category,
       source: 'reel', reelUrl: reelUrl(p.code), note: p.note || undefined,
       photos: (p.photos ?? [...(d.images ?? []), ...(reels.find((r) => r.code === p.code)?.frames ?? [])]).slice(0, 10),
       reel: { caption: d.caption, author: d.author, authorName: d.authorName, avatar: d.avatar },
@@ -506,7 +507,7 @@ function ReelCard({ place, reel, setReels, onChange, onFocus, onClose, onCreate,
       try { const rs = await searchPlaces(text, near, [], 6); if (live) setResults(rs); }
       catch { if (live) setErr('The map search isn’t answering right now. Try again in a moment.'); }
       finally { if (live) setBusy(false); }
-    }, 450);
+    }, Math.max(SEARCH_WAIT, 450));
     return () => { live = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
@@ -657,7 +658,7 @@ export function FindOnMap({ near, onPick, open: startOpen }: { near: { lat: numb
       try { const rs = await searchPlaces(text, near, [], 6); if (live) setResults(rs); }
       catch { if (live) setErr('The map search isn’t answering right now. Try again in a moment.'); }
       finally { if (live) setBusy(false); }
-    }, 450);
+    }, Math.max(SEARCH_WAIT, 450));
     return () => { live = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);

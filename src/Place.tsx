@@ -235,7 +235,7 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
             <button className="btn btn--small btn--danger" style={{ alignSelf: 'flex-start' }} onClick={onRemove}>Remove place</button>
           </>
         )}
-        <a className="btn btn--primary" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([place.name, place.address].filter(Boolean).join(', '))}`} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>
+        <a className="btn btn--primary" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([place.name, place.address].filter(Boolean).join(', '))}${place.placeId ? `&query_place_id=${place.placeId}` : ''}`} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>
       </aside>
     );
   }
@@ -285,7 +285,7 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
       )}
       <div className="row detail__actions">
         <button className={'btn ' + (place.visited ? '' : 'btn--dark')} onClick={() => onUpdate({ visited: !place.visited })}>{place.visited ? 'Visited ✓' : 'Mark as visited'}</button>
-        <a className="btn" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([place.name, place.address].filter(Boolean).join(', '))}`} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>
+        <a className="btn" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([place.name, place.address].filter(Boolean).join(', '))}${place.placeId ? `&query_place_id=${place.placeId}` : ''}`} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>
       </div>
     </aside>
   );

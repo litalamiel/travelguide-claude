@@ -6,7 +6,7 @@ function Svg({ d, size = 12, w = 2.6 }: { d: string; size?: number; w?: number }
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 }
 
-const mapsUrl = (p: Place) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([p.name, p.address].filter(Boolean).join(', '))}`;
+const mapsUrl = (p: Place) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([p.name, p.address].filter(Boolean).join(', '))}${p.placeId ? `&destination_place_id=${p.placeId}` : ''}`;
 // No real booking yet: "Book" opens a web search for the place's booking page.
 const bookUrl = (p: Place) => `https://www.google.com/search?q=${encodeURIComponent(`${p.name} ${p.address ?? ''} book`.trim())}`;
 const canBook = (p: Place) => p.category === 'stay' || p.category === 'experiences';

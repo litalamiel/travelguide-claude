@@ -3,7 +3,7 @@
 Map-first travel planner. Look: "Sky blue" (pale blue page, white rounded cards, navy buttons, Figtree). Copy is short and plain, and examples use real, well-known places.
 
 ## What works
-- Live, zoomable map (MapLibre GL + free OpenStreetMap tiles from OpenFreeMap, no key needed).
+- Live, zoomable map (MapLibre GL + free OpenStreetMap tiles from OpenFreeMap, no key needed). Google Maps and Google place search are built in and switched off: see [GOOGLE.md](GOOGLE.md).
 - Search places worldwide and add them; the category is guessed and can be changed.
 - 11 categories: Eat, Coffee, Drinks, Sights, Views, Nature, Beaches, Museums, Shopping, Do, Stay. Must-see flag and notes.
 - Import from a reel: paste the reel link; the server function `api/reel.js` reads the caption from Instagram's public embed page by itself, then the app finds place names and matches them on the map. If a reel can't be read (private, removed), the user can paste the caption instead.
@@ -26,7 +26,7 @@ Open http://localhost:5173.
 
 ## Known limits / next steps
 - Drive times are estimates (straight-line × 1.3 at 50 km/h). Next: Google Routes API.
-- Search uses Photon (free OSM geocoder). Next: Google Places API (New). Google's terms require Google place data to be shown on a Google map, so the switch is map + search together: replace `src/MapView.tsx` and `src/geocode.ts`, key in `VITE_GOOGLE_MAPS_API_KEY`.
+- Search uses Photon (free OSM geocoder) until Google is switched on ([GOOGLE.md](GOOGLE.md)).
 - Reel caption reading uses Instagram's public embed page, which Instagram can change or block at any time. For production, use Meta's official oEmbed API (a Meta app with oEmbed Read approval).
 - Reel import reads the caption only. Next: a small server that transcribes the voiceover and reads video frames with AI.
 - No accounts yet; data lives in one browser.

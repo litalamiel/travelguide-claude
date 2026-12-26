@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './MapView';
 import { CATEGORIES, KIDS, categoryById } from './categories';
-import { analyzeCaption, findCaptionPlace, searchPlaces, type SearchResult } from './geocode';
+import { SEARCH_WAIT, refreshSpots } from './google';
+import { analyzeCaption, findCaptionPlace, googleRef, searchPlaces, type SearchResult } from './geocode';
 import { daysFromTrip, planTrip, toTripDays, type PlanOptions } from './planner';
 import { loadMaps, newMap, saveMaps } from './storage';
 import type { AccountMode, CategoryId, Listing, PendingPlace, Place, SavedTrip, TripMap } from './types';
@@ -86,6 +87,14 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
   const [activeDay, setActiveDay] = useState<number>();
 
   useEffect(() => setStorageWarning(!saveMaps(maps)), [maps]);
+  // Spots found with Google are asked for again when they're about a month old.
+  useEffect(() => {
+    refreshSpots(maps).then((fresh) => {
+      if (fresh.size) setMaps((ms) => ms.map((m) => ({ ...m, places: m.places.map((p) => (p.placeId && p.googleAt && fresh.has(p.placeId) ? { ...p, ...fresh.get(p.placeId) } : p)) })));
+    }).catch(() => {});
+    // Once per visit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The store and map pages are a step in the browser's history: back closes them, forward opens the store again.
   const pageOpen = storeOpen !== 'none' || landingOpen;
   useEffect(() => {
@@ -152,7 +161,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
       setSearching(true); setSearchError('');
       try { setResults(await searchPlaces(q, center)); } catch { setSearchError('Search is unavailable right now.'); }
       setSearching(false);
-    }, 350);
+    }, SEARCH_WAIT);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
@@ -207,7 +216,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
   };
   const preview = (r: SearchResult, extra: Partial<PendingPlace> = {}) => {
     if (extra.source !== 'reel') lessonRef.current = undefined;
-    setPending({ name: r.name, lat: r.lat, lng: r.lng, address: r.address, category: r.category, source: 'search', photos: [], ...extra });
+    setPending({ name: r.name, lat: r.lat, lng: r.lng, address: r.address, ...googleRef(r), category: r.category, source: 'search', photos: [], ...extra });
     setTripId(undefined); setSelectedId(undefined);
     setQuery(''); setResults([]);
     setFlyTo({ lat: r.lat, lng: r.lng, key: Date.now() });
@@ -380,12 +389,12 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
         <MapView places={batch ? [] : buyerView ? places : mapPlaces}
           lockMode={buyerView ? 'preview' : creator && current.listing ? 'creator' : undefined} freeSet={buyerView || (creator && current.listing) ? free : undefined}
           onLocked={() => { setSelectedId(undefined); setLockedOpen(true); }} creatorBadge={buyerView ? badge : undefined} fitKey={fitKey} selectedId={selectedId} onSelect={select} onCenterChange={setCenter} plan={plan} activeDay={activeDay} flyTo={flyTo}
-          preview={pending} onPreviewMove={(lat, lng) => setPending((p) => (p ? { ...p, lat, lng } : p))}
+          preview={pending} onPreviewMove={(lat, lng) => setPending((p) => (p ? { ...p, lat, lng, googleAt: undefined } : p))}
           bulk={batch ? bulkPins : undefined} bulkFocus={bulkFocus} onBulkSelect={setBulkFocus}
           onBulkMove={(key, lat, lng) => bulkReader.setPlaces((ps) => ps.map((p) => {
             if (p.key !== key) return p;
             const m = p.matches[p.choice];
-            const moved = { ...m, lat, lng, address: m.address.replace(/ · pin moved$/, '') + ' · pin moved' };
+            const moved = { ...m, lat, lng, googleAt: undefined, address: m.address.replace(/ · pin moved$/, '') + ' · pin moved' };
             return { ...p, matches: p.matches.map((x, i) => (i === p.choice ? moved : x)), sure: true, keep: true, far: false, firstGuess: p.firstGuess ?? m };
           }))} />
         {sentElsewhere && <div className="toast" role="status">Sent the reels to your other Travel Maps tab. You can close this one.</div>}
@@ -410,7 +419,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
         {hlOpen && (
           <HighlightImport mapName={current.name} onRename={(n) => renameMap(current.id, n)} places={places} near={center}
             pending={pending} onPending={setPending}
-            onPreview={(r) => { setPending({ name: r.name, lat: r.lat, lng: r.lng, address: r.address, category: r.category, source: 'search', photos: [] }); setFlyTo({ lat: r.lat, lng: r.lng, key: Date.now() }); }}
+            onPreview={(r) => { setPending({ name: r.name, lat: r.lat, lng: r.lng, address: r.address, ...googleRef(r), category: r.category, source: 'search', photos: [] }); setFlyTo({ lat: r.lat, lng: r.lng, key: Date.now() }); }}
             onAddPlace={(p) => { setPlaces((ps) => [...ps, { ...p, id: uid() }]); setPending(undefined); fitAll(); }}
             onClose={() => { setHlOpen(false); fitAll(); if (!current.name.trim()) renameMap(current.id, 'Highlight map'); }} />
         )}
@@ -462,7 +471,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
             onSelectPlace={select}
             onAddHotel={(h) => {
               const id = uid();
-              setPlaces((ps) => [...ps, { id, name: h.name, lat: h.lat, lng: h.lng, address: h.address, category: 'stay', source: 'search', photos: [] }]);
+              setPlaces((ps) => [...ps, { id, name: h.name, lat: h.lat, lng: h.lng, address: h.address, ...googleRef(h), category: 'stay', source: 'search', photos: [] }]);
               return id;
             }}
           />
