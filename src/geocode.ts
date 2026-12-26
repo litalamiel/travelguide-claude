@@ -234,7 +234,7 @@ const nameHas = (name: string, words: string) => { const k = keyWords(words); re
 /** Whole-word match ("Hotel Neuhaus") ranks above a longer word that contains it ("Neuhaushof"). */
 const wholeWord = (name: string, words: string) => keyWords(words).every((w) => new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, 'u').test(norm(name)));
 
-const distKm = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+export const distKm = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
   const r = Math.PI / 180;
   const x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r);
   const y = (b.lat - a.lat) * r;
@@ -280,6 +280,9 @@ export const countryOf = (area?: string) => {
 const withoutCountry = (area?: string) => area?.split(/,\s*/).filter((x) => !COUNTRIES[norm(x).trim()]).join(', ') || undefined;
 
 /** How much of the caption name appears in a map name, weighted by word length (long, distinctive words count more). */
+/** The map name is the caption's name, give or take a generic word ("Gentry Market" = "The Gentry Market"). */
+export const sameName = (name: string, query: string) => nameScore(name, query) === 1 && nameScore(query, name) >= 0.6;
+
 function nameScore(name: string, query: string) {
   const k = keyWords(query);
   if (!k.length) return 0;
@@ -379,4 +382,25 @@ export async function findCaptionPlace(p: CaptionPlace, near?: { lat: number; ln
 /** Kept for older callers: just the search phrases. */
 export function candidatesFromCaption(caption: string): string[] {
   return analyzeCaption(caption).map((p) => p.query);
+}
+
+/** Real hotels (OpenStreetMap) closest to a point, nearest first, within `maxKm`. Cached per area for the session. */
+const hotelCache = new Map<string, Promise<(SearchResult & { km: number })[]>>();
+export function nearbyHotels(at: { lat: number; lng: number }, maxKm = 25): Promise<(SearchResult & { km: number })[]> {
+  const key = `${at.lat.toFixed(2)},${at.lng.toFixed(2)}`;
+  const hit = hotelCache.get(key);
+  if (hit) return hit;
+  const R = 6371, rad = Math.PI / 180;
+  const dist = (b: { lat: number; lng: number }) => {
+    const s = Math.sin(((b.lat - at.lat) * rad) / 2) ** 2 + Math.cos(at.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - at.lng) * rad) / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(s));
+  };
+  const job = searchPlaces('hotel', at, ['tourism:hotel', 'tourism:guest_house', 'tourism:apartment', 'tourism:chalet'], 15)
+    .then((rs) => rs.filter((r) => r.name && r.name.toLowerCase() !== 'hotel')
+      .map((r) => ({ ...r, category: 'stay' as CategoryId, km: dist(r) }))
+      .filter((r) => r.km <= maxKm)
+      .sort((a, b) => a.km - b.km))
+    .catch(() => { hotelCache.delete(key); return []; });
+  hotelCache.set(key, job);
+  return job;
 }

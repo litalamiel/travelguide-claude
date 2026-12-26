@@ -1,0 +1,100 @@
+{
+ "arc": {
+  "title": "Arc de Triomphe",
+  "author": "David CRUCHON",
+  "license": "CC BY-SA 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_1,_Paris_December_2012.jpg"
+ },
+ "eiffel": {
+  "title": "Eiffel Tower",
+  "author": "Guilhem Vellut",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Eiffel_Tower_@_Seine_@_Paris_(25260737640).jpg"
+ },
+ "rome": {
+  "title": "Trevi Fountain",
+  "author": "jeffwarder",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Roma_-_Fontana_di_Trevi_-_view_of_the_facade_-_panoramio.jpg"
+ },
+ "london": {
+  "title": "Tower Bridge",
+  "author": "originalpickaxe",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Olympic_Tower_Bridge,_London_,_July_2012_-_panoramio.jpg"
+ },
+ "montmartre": {
+  "title": "Sacré-Cœur",
+  "author": "Eric Chan",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%C3%89lys%C3%A9e_Montmartre_and_Sacr%C3%A9-C%C5%93ur,_Paris_2007.jpg"
+ },
+ "tuileries": {
+  "title": "Tuileries Garden",
+  "author": "Kimberly Vardeman",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Jardin_des_Tuileries_(6285040764).jpg"
+ },
+ "louvre": {
+  "title": "Louvre Museum",
+  "author": "MarkusMark",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Parigi_-_Pyramide_du_Louvre_-_panoramio.jpg"
+ },
+ "guell": {
+  "title": "Park Güell",
+  "author": "Mister No",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Park_Guell_-_panoramio_(18).jpg"
+ },
+ "magots": {
+  "title": "Les Deux Magots",
+  "author": "lienyuan lee",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Les_Deux_Magots_%E5%8F%8C%E5%8F%9F%E5%92%96%E5%95%A1%E5%BB%B3_-_panoramio.jpg"
+ },
+ "notredame": {
+  "title": "Notre-Dame",
+  "author": "Viault",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Notre_Dame_De_Paris_94.JPG"
+ },
+ "vosges": {
+  "title": "Place des Vosges",
+  "author": "Erik Drost",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Place_des_Vosges_(5986762217).jpg"
+ },
+ "lux": {
+  "title": "Luxembourg Gardens",
+  "author": "Russell Yarwood",
+  "license": "CC BY-SA 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Jardin_du_Luxembourg,_18_July_2005_01.jpg"
+ },
+ "canal": {
+  "title": "Canal Saint-Martin",
+  "author": "Coyau",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Canal_Saint-Martin,_%C3%A9cluse_du_Temple,_vers_l'amont.jpg"
+ },
+ "pont": {
+  "title": "Pont Alexandre III",
+  "author": "Zairon",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Paris_Pont_Alexandre-III_20.jpg"
+ }
+}

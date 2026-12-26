@@ -10,6 +10,11 @@ export function newMap(name: string, places: Place[] = []): TripMap {
   return { id: newId(), name, places, createdAt: new Date().toISOString() };
 }
 
+/** Has this browser saved any maps yet? */
+export function hasSavedMaps(): boolean {
+  try { return !!(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY)); } catch { return false; }
+}
+
 export function loadMaps(): TripMap[] {
   try {
     const raw = localStorage.getItem(KEY);
@@ -21,7 +26,7 @@ export function loadMaps(): TripMap[] {
     const old = localStorage.getItem(OLD_KEY);
     if (old) return [newMap('My first map', JSON.parse(old))];
   } catch { /* storage unavailable */ }
-  return [newMap('Lisbon (sample)', SAMPLE_PLACES)];
+  return [newMap('Paris', SAMPLE_PLACES)];
 }
 
 /** Returns false when the browser refused to save (usually out of space). */

@@ -13,6 +13,10 @@ export interface Place {
   mustSee?: boolean;
   /** "If you have time": only added to a day that has room and passes nearby. */
   ifTime?: boolean;
+  /** On the itinerary bucket list: Build itinerary plans from these when there are any. */
+  bucket?: boolean;
+  /** Kids friendly, on top of the category. */
+  kids?: boolean;
   source: 'search' | 'reel' | 'sample';
   reelUrl?: string;
   /** User's own photos, or frames/cover from the reel. Stored as small JPEG data URLs. */
@@ -31,6 +35,10 @@ export interface Place {
     captionLang?: string;
   };
   visited?: boolean;
+  /** Creator maps: short story videos for this place (ids of clips kept in this browser, see clips.ts). */
+  stories?: string[];
+  /** Creator maps: shown open in the buyer's preview; every other place is a locked pin. */
+  free?: boolean;
 }
 
 /** A place the user is looking at on the map before confirming "Add to map". */
@@ -52,6 +60,8 @@ export interface TripDay {
   times?: Record<string, string>;
   /** Flight departure "HH:MM" on flight days. */
   flightTime?: string;
+  /** The traveler's own note for a stop, by place id. */
+  notes?: Record<string, string>;
 }
 
 export interface SavedTrip {
@@ -78,9 +88,32 @@ export interface Listing {
   published: boolean;
   creatorName: string;
   description: string;
+  /** Longer text on the map's page. */
+  about?: string;
+  /** 0 means free. */
   price: number;
   currency: 'USD' | 'EUR' | 'GBP' | 'ILS';
+  /** Old listings only: the first N places were free. New ones use Place.free. */
   previewCount: number;
+  /** Landing page cover photo (small JPEG data URL). */
+  cover?: string;
+  /** "What's inside" lines on the landing page. */
+  inside?: string[];
+  /** Optional launch discount shown with a countdown. */
+  discount?: { code: string; percent: number; endsAt?: string };
+}
+
+export type AccountMode = 'traveler' | 'creator';
+
+export interface CreatorProfile {
+  name: string;
+  /** Last part of the store's address. */
+  handle?: string;
+  avatar?: string;
+  /** Short "About you" text. */
+  bio?: string;
+  /** Instagram name or profile link, as typed. */
+  instagram?: string;
 }
 
 export interface TripMap {
@@ -90,4 +123,6 @@ export interface TripMap {
   createdAt: string;
   listing?: Listing;
   trips?: SavedTrip[];
+  /** Maps made in the creator account (to sell). Traveler maps leave this unset. */
+  creator?: boolean;
 }

@@ -1,7 +1,61 @@
-import React from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
-import App from './App';
+import Landing, { type Entry } from './Landing';
+import { saveMode } from './account';
+import { hasSavedMaps, loadMaps, newMap, saveMaps } from './storage';
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
+// The map app is loaded only when it's needed, so the landing page opens fast.
+const App = lazy(() => import('./App'));
+
+/** New visitors see the landing page. Saved work or reels sent by the bookmark open the app; #welcome always shows the page. */
+function startsOnLanding() {
+  const { hash } = window.location;
+  if (hash === '#welcome') return true;
+  return !hasSavedMaps() && !hash.startsWith('#reels=');
+}
+
+function Root() {
+  const [landing, setLanding] = useState(startsOnLanding);
+  const [openStore, setOpenStore] = useState(false);
+  // Once opened, the app stays loaded behind the landing page, so going there and back loses nothing.
+  const [app, setApp] = useState({ opened: !landing, key: 0 });
+  useEffect(() => {
+    // "Travel Maps" links to #welcome. The browser's back button leaves it again.
+    const go = () => {
+      const { hash } = window.location;
+      if (hash === '#welcome') { setLanding(true); return; }
+      if (hash && !hash.startsWith('#reels=')) return; // a link within the landing page
+      const show = startsOnLanding();
+      setLanding(show);
+      if (!show) setApp((a) => ({ ...a, opened: true }));
+    };
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
+  }, []);
+  const enter = (how: Entry) => {
+    // Maps already saved in this browser are always kept.
+    const saved = hasSavedMaps() ? loadMaps() : [];
+    if (how === 'creator') {
+      saveMode('creator');
+      setOpenStore(true);
+      if (!saved.some((m) => m.creator)) saveMaps([...saved, { ...newMap('My first map'), creator: true }]);
+    } else if (!saved.length) {
+      saveMode('traveler');
+      if (how === 'new') saveMaps([newMap('My map')]);
+    }
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    setLanding(false);
+    // Opening a store changes the saved maps, so the app starts again from them.
+    setApp((a) => ({ opened: true, key: how === 'creator' ? a.key + 1 : a.key }));
+  };
+  return (
+    <>
+      {landing && <Landing hasMaps={hasSavedMaps()} onEnter={enter} />}
+      {app.opened && <div className="app-root" hidden={landing}><Suspense fallback={null}><App key={app.key} openStore={openStore} /></Suspense></div>}
+    </>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<React.StrictMode><Root /></React.StrictMode>);

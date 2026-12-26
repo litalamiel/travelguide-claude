@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './MapView';
-import { CATEGORIES, categoryById } from './categories';
+import { CATEGORIES, KIDS, categoryById } from './categories';
 import { analyzeCaption, findCaptionPlace, searchPlaces, type SearchResult } from './geocode';
 import { daysFromTrip, planTrip, toTripDays, type PlanOptions } from './planner';
 import { loadMaps, newMap, saveMaps } from './storage';
-import type { CategoryId, Listing, PendingPlace, Place, SavedTrip, TripMap } from './types';
+import type { AccountMode, CategoryId, Listing, PendingPlace, Place, SavedTrip, TripMap } from './types';
 import { Itinerary, TripsPanel } from './Trips';
 import { arrangeMeals } from './timeline';
 import { CaptionBlock, Carousel, ConfirmPlace, CreatorHeader, PlaceDetail } from './Place';
+import PlaceList from './PlaceList';
 import { englishFor, keyFrames } from './reel';
 import { shortcodeOf, smartGuess, teach, type LessonDraft } from './learn';
-import { MapsPanel, SellPanel, BuyerPreview } from './Maps';
-import { BulkReview, CollectionImport, batchFromHash, collectionFrom, teachBulk, toPlaces, useBulkReader, type BulkTarget, type ReelBatch } from './Bulk';
+import { MapsPanel, SellPanel } from './Maps';
+import { CreatorStats, LandingPage, LockedSheet, ModeSwitch, Studio, freeIds } from './Creator';
+import HighlightImport from './Highlight';
+import { loadMode, loadStore, saveMode, saveStore } from './account';
+import { StorePage, StoreSetup } from './Store';
+import { BulkReview, CollectionImport, FindOnMap, batchFromHash, collectionFrom, teachBulk, toPlaces, useBulkReader, type BulkTarget, type ReelBatch } from './Bulk';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -23,23 +28,37 @@ function Icon({ d, size = 20 }: { d: string; size?: number }) {
   );
 }
 
-export default function App() {
+export default function App({ openStore = false }: { openStore?: boolean }) {
   const [maps, setMaps] = useState<TripMap[]>(loadMaps);
-  const [mapId, setMapId] = useState<string>(() => maps[0].id);
-  const current = maps.find((m) => m.id === mapId) ?? maps[0];
+  // Design 1A: two accounts in one app. Each has its own maps; creator maps are the ones you sell.
+  const [mode, setModeState] = useState<AccountMode>(loadMode);
+  const inMode = (m: TripMap, md: AccountMode = mode) => !!m.creator === (md === 'creator');
+  const [mapId, setMapId] = useState<string>(() => (maps.find((m) => inMode(m)) ?? maps[0]).id);
+  const current = maps.find((m) => m.id === mapId) ?? maps.find((m) => inMode(m)) ?? maps[0];
+  const modeMaps = maps.filter((m) => inMode(m));
+  const creator = mode === 'creator';
   const places = current.places;
   const setPlaces = useCallback((fn: (ps: Place[]) => Place[]) => {
     setMaps((ms) => ms.map((m) => (m.id === current.id ? { ...m, places: fn(m.places) } : m)));
   }, [current.id]);
   const [mapsOpen, setMapsOpen] = useState(false);
   const [sellOpen, setSellOpen] = useState(false);
-  const [buyerOpen, setBuyerOpen] = useState(false);
+  const [landingOpen, setLandingOpen] = useState(false);
+  // The creator's store: who they are, plus the page people see.
+  const [store, setStore] = useState(() => loadStore(maps));
+  const [storeOpen, setStoreOpen] = useState<'none' | 'setup' | 'page'>(openStore ? 'setup' : 'none');
+  // The buyer's view of a map for sale: free places open, the rest are lock pins.
+  const [buyerView, setBuyerView] = useState(false);
+  const [lockedOpen, setLockedOpen] = useState(false);
+  const [hlOpen, setHlOpen] = useState(false);
+  const [fitKey, setFitKey] = useState(0);
+  const fitAll = () => setTimeout(() => setFitKey(Date.now()), 50);
   // Several categories can be on at once; none selected means show everything.
   const [cats, setCats] = useState<CategoryId[]>([]);
   const toggleCat = (id: CategoryId) => setCats((cs) => (cs.includes(id) ? cs.filter((c) => c !== id) : [...cs, id]));
   const [selectedId, setSelectedId] = useState<string>();
-  const [center, setCenter] = useState({ lat: 38.71, lng: -9.16 });
-  const [flyTo, setFlyTo] = useState<{ lat: number; lng: number; key: number }>();
+  const [center, setCenter] = useState({ lat: 48.862, lng: 2.33 });
+  const [flyTo, setFlyTo] = useState<{ lat: number; lng: number; key: number; keepZoom?: boolean }>();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -56,25 +75,50 @@ export default function App() {
   const [activeDay, setActiveDay] = useState<number>();
 
   useEffect(() => setStorageWarning(!saveMaps(maps)), [maps]);
+  // "Travel Maps" on the store and map pages leaves for the home page, so close them for the way back.
+  useEffect(() => {
+    const home = () => { if (window.location.hash === '#welcome') { setStoreOpen('none'); setLandingOpen(false); } };
+    window.addEventListener('hashchange', home);
+    return () => window.removeEventListener('hashchange', home);
+  }, []);
+  useEffect(() => { if (!saveStore(store)) setStorageWarning(true); }, [store]);
 
   const switchMap = (id: string) => {
-    setMapId(id); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setCats([]); setMapsOpen(false);
+    setMapId(id); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setCats([]); setKidsOnly(false); setBucketOnly(false); setMapsOpen(false);
     const m = maps.find((x) => x.id === id);
-    if (m?.places.length) {
-      const lat = m.places.reduce((s, p) => s + p.lat, 0) / m.places.length;
-      const lng = m.places.reduce((s, p) => s + p.lng, 0) / m.places.length;
-      setFlyTo({ lat, lng, key: Date.now() });
+    // Show the area with this map's pins.
+    if (m?.places.length) fitAll();
+  };
+  const createMap = (name: string) => { const m = { ...newMap(name), ...(creator ? { creator: true } : {}) }; setMaps((ms) => [...ms, m]); switchMap(m.id); };
+  const setMode = (md: AccountMode) => {
+    if (md === mode) return;
+    saveMode(md); setModeState(md);
+    setBuyerView(false); setLandingOpen(false); setStoreOpen('none'); setLockedOpen(false); setHlOpen(false); setPending(undefined); setSellOpen(false); setMapsOpen(false);
+    const next = maps.find((m) => inMode(m, md));
+    if (next) switchMap(next.id);
+    else {
+      const m = { ...newMap(md === 'creator' ? 'My first map' : 'My map'), ...(md === 'creator' ? { creator: true } : {}) };
+      setMaps((ms) => [...ms, m]); setMapId(m.id); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setCats([]);
     }
   };
-  const createMap = (name: string) => { const m = newMap(name); setMaps((ms) => [...ms, m]); switchMap(m.id); };
+  const startHighlight = () => {
+    const m = { ...newMap(''), creator: true };
+    setMaps((ms) => [...ms, m]); setMapId(m.id); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setCats([]);
+    setBuyerView(false); setLandingOpen(false); setStoreOpen('none'); setPending(undefined); setHlOpen(true);
+  };
+  const free = useMemo(() => freeIds(current), [current]);
+  const creatorName = store.name.trim() || current.listing?.creatorName || 'Creator';
+  const badge = useMemo(() => ({ avatar: store.avatar, letter: creatorName.replace('@', '')[0]?.toUpperCase() ?? 'C' }), [creatorName, store.avatar]);
   const renameMap = (id: string, name: string) => setMaps((ms) => ms.map((m) => (m.id === id ? { ...m, name } : m)));
   const deleteMap = (id: string) => {
     const rest = maps.filter((m) => m.id !== id);
-    const next = rest.length ? rest : [newMap('My map')];
+    const own = rest.filter((m) => inMode(m));
+    const next = own.length ? rest : [...rest, { ...newMap(creator ? 'My first map' : 'My map'), ...(creator ? { creator: true } : {}) }];
     setMaps(next);
-    if (id === current.id) switchMap(next[0].id);
+    if (id === current.id) switchMap(next.filter((m) => inMode(m))[0].id);
   };
   const saveListing = (l: Listing) => setMaps((ms) => ms.map((m) => (m.id === current.id ? { ...m, listing: l } : m)));
+  const togglePublished = (id: string, on: boolean) => setMaps((ms) => ms.map((m) => (m.id === id && m.listing ? { ...m, listing: { ...m.listing, published: on } } : m)));
 
   // Debounced place search
   useEffect(() => {
@@ -95,15 +139,19 @@ export default function App() {
     return c;
   }, [places]);
 
-  const visible = cats.length ? places.filter((p) => cats.includes(p.category)) : places;
+  const [kidsOnly, setKidsOnly] = useState(false);
+  const [bucketOnly, setBucketOnly] = useState(false);
+  const visible = places.filter((p) => (!cats.length || cats.includes(p.category)) && (!kidsOnly || p.kids) && (!bucketOnly || p.bucket));
+  const bucketCount = places.filter((p) => p.bucket).length;
   const selected = places.find((p) => p.id === selectedId);
   const cardsRef = useRef<HTMLDivElement>(null);
 
   const select = useCallback((id: string) => {
     setSelectedId(id);
     const p = places.find((x) => x.id === id);
-    if (p) setFlyTo({ lat: p.lat, lng: p.lng, key: Date.now() });
-    requestAnimationFrame(() => cardsRef.current?.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }));
+    // Keep the zoom so the other pins stay in view; only pan if the pin would be hidden.
+    if (p) setFlyTo({ lat: p.lat, lng: p.lng, key: Date.now(), keepZoom: true });
+    requestAnimationFrame(() => cardsRef.current?.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   }, [places]);
 
   // Option A: a chosen result is previewed on the map first; it's saved only on "Add to map".
@@ -199,6 +247,12 @@ export default function App() {
     // Only when a new collection arrives, not on every map change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [batch]);
+  // Fly to the reel's place when one is opened (also right after a place is added by hand).
+  useEffect(() => {
+    const p = bulkFocus ? bulkPins.find((x) => x.key === bulkFocus) : undefined;
+    if (p) setFlyTo({ lat: p.lat, lng: p.lng, key: Date.now() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bulkFocus]);
   const addBulk = () => {
     const add = toPlaces(bulkReader.places, bulkReader.reels, uid);
     teachBulk(bulkReader.places, bulkReader.reels);
@@ -220,23 +274,26 @@ export default function App() {
   const update = (id: string, patch: Partial<Place>) => setPlaces((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const remove = (id: string) => { setPlaces((ps) => ps.filter((p) => p.id !== id)); setSelectedId(undefined); setTripId(undefined); };
 
+  // Whenever the set of pins changes (open the app, switch map, filter, open or close a trip), zoom to fit them all.
+  useEffect(() => { fitAll(); }, [mapId, cats, kidsOnly, bucketOnly, tripId, buyerView]);
   const mapPlaces = plan
     ? [...plan.flatMap((d) => d.places), ...plan.map((d) => d.stay).filter((h, i, a): h is Place => !!h && a.indexOf(h) === i)]
     : visible;
 
   return (
     <div className="app">
-      <header className="top">
+      <header className={'top' + (creator ? ' top--creator' : '')}>
         <div className="top__row">
-          <div className="brand">Travel Maps</div>
+          <a className="brand" href="#welcome">Travel Maps</a>
+          <ModeSwitch mode={mode} onChange={setMode} />
           <button className="btn map-switch" onClick={() => setMapsOpen(true)} aria-haspopup="dialog">
-            <span className="map-switch__name">{current.name}</span> <span aria-hidden="true">▾</span>
+            <span className="map-switch__name">{current.name || 'New map'}</span> <span aria-hidden="true">▾</span>
           </button>
           <div className="search">
             <label htmlFor="q" className="sr-only">Search a place</label>
             <input
               id="q" value={query} onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search a place to add…" autoComplete="off"
+              placeholder="Search for a place" autoComplete="off"
             />
             {(results.length > 0 || searching || searchError) && (
               <ul className="results" role="listbox" aria-label="Search results">
@@ -257,85 +314,102 @@ export default function App() {
               </ul>
             )}
           </div>
-          <button className="btn btn--ghost" onClick={() => setPanel('import')}>
-            <Icon d="M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM10 9l5 3-5 3z" /> <span className="hide-sm">Import reel</span>
-          </button>
+          {creator ? <>
+            <button className="btn" onClick={startHighlight}><span className="hide-sm">Add a highlight</span><span className="only-sm">Highlight</span></button>
+            <button className="btn btn--primary" onClick={() => setStoreOpen('setup')}>My store</button>
+          </> : <>
+            <button className="btn" onClick={() => setPanel('import')}>Add a reel</button>
+            {trips.length > 0 && <button className="btn hide-sm" onClick={() => setTripsOpen(true)}>My trips</button>}
+            <button className="btn btn--primary hide-sm" onClick={() => { setTripId(undefined); setPanel('plan'); }} disabled={!places.length}>Plan my trip</button>
+          </>}
         </div>
-        <nav className="cats" aria-label="Categories">
-          <button className={'cat' + (!cats.length ? ' cat--on' : '')} onClick={() => setCats([])} aria-pressed={!cats.length}>
-            <span className="cat__icon" style={{ background: !cats.length ? '#0f766e' : '#ccfbf1', color: !cats.length ? '#fff' : '#0f766e' }}>
-              <Icon d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
-            </span>
-            All <span className="cat__n">{counts.all}</span>
+        {creator && <CreatorStats map={current} />}
+        {places.length > 0 && <nav className="cats" aria-label="Categories">
+          <button className={'cat cat--all' + (!cats.length && !kidsOnly && !bucketOnly ? ' cat--on' : '')} onClick={() => { setCats([]); setKidsOnly(false); setBucketOnly(false); }} aria-pressed={!cats.length && !kidsOnly && !bucketOnly}>
+            All
           </button>
-          {CATEGORIES.map((c) => (
+          {CATEGORIES.filter((c) => counts[c.id] || cats.includes(c.id)).map((c) => (
             <button key={c.id} className={'cat' + (cats.includes(c.id) ? ' cat--on' : '')} onClick={() => { toggleCat(c.id); setTripId(undefined); }} aria-pressed={cats.includes(c.id)}>
-              <span className="cat__icon" style={{ background: cats.includes(c.id) ? c.color : c.tint, color: cats.includes(c.id) ? '#fff' : c.color }}><Icon d={c.icon} /></span>
-              {c.label} <span className="cat__n">{counts[c.id] ?? 0}</span>
+              <span className={'cat__icon cat__icon--solid' + (cats.length && !cats.includes(c.id) ? ' cat__icon--faded' : '')} style={{ background: c.color }}><Icon d={c.icon} /></span>
+              {c.label}
             </button>
           ))}
-        </nav>
+          {(kidsOnly || places.some((p) => p.kids)) && <button className={'cat' + (kidsOnly ? ' cat--on' : '')} onClick={() => { setKidsOnly((k) => !k); setTripId(undefined); }} aria-pressed={kidsOnly}>
+            <span className="cat__icon cat__icon--solid cat__icon--kids">{KIDS.text}</span>
+            Kids friendly
+          </button>}
+          {(bucketOnly || bucketCount > 0) && <button className={'cat' + (bucketOnly ? ' cat--on' : '')} onClick={() => { setBucketOnly((k) => !k); setTripId(undefined); }} aria-pressed={bucketOnly}>
+            <span className="cat__icon cat__icon--solid cat__icon--bucket"><Icon d="M6 3h12v18l-6-4-6 4z" /></span>
+            Bucket list
+          </button>}
+        </nav>}
       </header>
 
-      <main className="stage">
-        <MapView places={batch ? [] : mapPlaces} selectedId={selectedId} onSelect={select} onCenterChange={setCenter} plan={plan} activeDay={activeDay} flyTo={flyTo}
+      <main className={'stage' + (!plan && !pending && !batch && !hlOpen && (visible.length > 0 || creator) ? ' stage--list' : '') + (hlOpen ? ' stage--hl' : '')}>
+        <MapView places={batch ? [] : buyerView ? places : mapPlaces}
+          lockMode={buyerView ? 'preview' : creator && current.listing ? 'creator' : undefined} freeSet={buyerView || (creator && current.listing) ? free : undefined}
+          onLocked={() => { setSelectedId(undefined); setLockedOpen(true); }} creatorBadge={buyerView ? badge : undefined} fitKey={fitKey} selectedId={selectedId} onSelect={select} onCenterChange={setCenter} plan={plan} activeDay={activeDay} flyTo={flyTo}
           preview={pending} onPreviewMove={(lat, lng) => setPending((p) => (p ? { ...p, lat, lng } : p))}
-          bulk={batch ? bulkPins : undefined} bulkFocus={bulkFocus} onBulkSelect={setBulkFocus} />
+          bulk={batch ? bulkPins : undefined} bulkFocus={bulkFocus} onBulkSelect={setBulkFocus}
+          onBulkMove={(key, lat, lng) => bulkReader.setPlaces((ps) => ps.map((p) => {
+            if (p.key !== key) return p;
+            const m = p.matches[p.choice];
+            const moved = { ...m, lat, lng, address: m.address.replace(/ · pin moved$/, '') + ' · pin moved' };
+            return { ...p, matches: p.matches.map((x, i) => (i === p.choice ? moved : x)), sure: true, keep: true, far: false, firstGuess: p.firstGuess ?? m };
+          }))} />
         {sentElsewhere && <div className="toast" role="status">Sent the reels to your other Travel Maps tab. You can close this one.</div>}
         {batch && (
           <BulkReview batch={batch} reels={bulkReader.reels} places={bulkReader.places} setPlaces={bulkReader.setPlaces} setReels={bulkReader.setReels}
             focus={bulkFocus}
-            onFocus={(k) => { setBulkFocus(k); const p = k ? bulkPins.find((x) => x.key === k) : undefined; if (p) setFlyTo({ lat: p.lat, lng: p.lng, key: Date.now() }); }}
+            onFocus={setBulkFocus} near={center}
             maps={maps.map((m) => ({ id: m.id, name: m.name, count: m.places.length }))} target={bulkTarget} onTarget={setBulkTarget}
             onAdd={addBulk} onClose={() => { setBatch(undefined); setBulkFocus(undefined); }} />
         )}
-        {storageWarning && <div className="toast" role="status">This browser is out of storage space, so recent changes may not be saved. Remove some photos to free space.</div>}
-        {pending && <ConfirmPlace pending={pending} onChange={setPending} onCancel={() => { rejectReelPin(); setPending(undefined); }} onAdd={confirmPending} />}
+        {storageWarning && <div className="toast" role="status">This browser is full, so new changes may not be saved. Remove some photos.</div>}
+        {pending && !hlOpen && <ConfirmPlace pending={pending} onChange={setPending} onCancel={() => { rejectReelPin(); setPending(undefined); }} onAdd={confirmPending} />}
 
-        {!plan && !pending && !batch && (
+        {buyerView && (
+          <div className="buyerbar" role="status">
+            <span><strong>Preview</strong><span className="hide-sm"> · what buyers see</span></span>
+            <button className="btn btn--small" onClick={() => { setBuyerView(false); setLandingOpen(true); }}>Map page</button>
+            <button className="btn btn--small btn--dark" onClick={() => { setBuyerView(false); setLockedOpen(false); }}>Exit preview</button>
+          </div>
+        )}
+        {buyerView && lockedOpen && current.listing && <LockedSheet map={current} onUnlock={() => { setLockedOpen(false); setBuyerView(false); setLandingOpen(true); }} onClose={() => setLockedOpen(false)} />}
+        {hlOpen && (
+          <HighlightImport mapName={current.name} onRename={(n) => renameMap(current.id, n)} places={places} near={center}
+            pending={pending} onPending={setPending}
+            onPreview={(r) => { setPending({ name: r.name, lat: r.lat, lng: r.lng, address: r.address, category: r.category, source: 'search', photos: [] }); setFlyTo({ lat: r.lat, lng: r.lng, key: Date.now() }); }}
+            onAddPlace={(p) => { setPlaces((ps) => [...ps, { ...p, id: uid() }]); setPending(undefined); fitAll(); }}
+            onClose={() => { setHlOpen(false); fitAll(); if (!current.name.trim()) renameMap(current.id, 'Highlight map'); }} />
+        )}
+
+        {!plan && !pending && !batch && !buyerView && !hlOpen && !creator && (
           <div className="fabs">
-            {trips.length > 0 && <button className="fab fab--light" onClick={() => setTripsOpen(true)}>My trips ({trips.length})</button>}
-            <button className="fab" onClick={() => setPanel('plan')} disabled={!places.length}>
-              Plan trip from {places.length} places
-            </button>
+            {trips.length > 0 && <button className="fab fab--light" onClick={() => setTripsOpen(true)}>My trips</button>}
+            <button className="fab" onClick={() => setPanel('plan')} disabled={!places.length}>Plan my trip</button>
           </div>
         )}
 
-        {!plan && !pending && !batch && visible.length > 0 && (
-          <div className="cards" ref={cardsRef}>
-            {visible.map((p) => {
-              const c = categoryById(p.category);
-              return (
-                <button key={p.id} data-id={p.id} className={'card' + (p.id === selectedId ? ' card--on' : '')} onClick={() => select(p.id)}>
-                  <span className="card__thumb" style={{ background: c.tint, color: c.color }}>
-                    {p.photos?.length ? <img src={p.photos[0]} alt="" /> : <Icon d={c.icon} size={28} />}
-                    {p.source === 'reel' && <span className="card__reel" aria-label="From a reel">▶</span>}
-                  </span>
-                  <span className="card__body">
-                    <span className="card__name">{p.name}</span>
-                    <span className="card__tags">
-                      <span className="tag" style={{ background: c.tint, color: c.color }}>{c.label}</span>
-                      {p.mustSee && <span className="tag tag--must">Must see</span>}
-                    </span>
-                    <span className="card__src">{p.source === 'reel' ? 'From a reel' : p.source === 'sample' ? 'Sample place' : 'Added by search'}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        {!plan && !pending && !batch && !hlOpen && (visible.length > 0 || creator) && (
+          <PlaceList title={current.name} places={buyerView ? visible.filter((p) => free.has(p.id)) : visible} selectedId={selectedId} onSelect={select} listRef={cardsRef}
+            onBucket={buyerView || creator ? undefined : (id) => setPlaces((ps) => ps.map((p) => (p.id === id ? { ...p, bucket: !p.bucket } : p)))}
+            lockedCount={buyerView ? visible.filter((p) => !free.has(p.id)).length : 0} onLocked={() => { setSelectedId(undefined); setLockedOpen(true); }}
+            header={creator && !buyerView ? (
+              <Studio maps={modeMaps} currentId={current.id} onOpen={switchMap} onSell={() => setSellOpen(true)} onLanding={() => setLandingOpen(true)} onPreview={() => { setBuyerView(true); setSelectedId(undefined); fitAll(); }} />
+            ) : undefined} />
         )}
-        {!plan && visible.length === 0 && <div className="empty">{cats.length ? `No ${cats.map((c) => categoryById(c).label.toLowerCase()).join(' or ')} places yet.` : 'No places yet.'} Search above to add one.</div>}
+        {!plan && visible.length === 0 && !creator && <div className="empty">{kidsOnly && !cats.length ? 'No kids friendly places yet.' : cats.length ? `No ${cats.map((c) => categoryById(c).label.toLowerCase()).join(' or ')} places yet.` : bucketOnly ? 'Your bucket list is empty.' : 'No places yet. Search for one or add a reel.'}</div>}
 
-        {selected && !plan && !pending && (
-          <PlaceDetail key={selected.id} place={selected} onUpdate={(patch) => update(selected.id, patch)} onRemove={() => remove(selected.id)} onClose={() => setSelectedId(undefined)} />
-        )}
 
         {panel === 'plan' && !plan && (
           <PlanForm
-            count={places.length}
+            places={places}
             onCancel={() => setPanel('none')}
-            onPlan={(o) => {
-              const r0 = planTrip(places, o);
+            onPlan={(o, fromBucket) => {
+              // Bucket list: plan from those places, and keep saved hotels available for the nights.
+              const pool = fromBucket ? places.filter((p) => p.bucket || p.category === 'stay') : places;
+              const r0 = planTrip(pool, o);
               const r = { ...r0, days: r0.days.map((d) => ({ ...d, places: arrangeMeals(d.places) })) };
               const t: SavedTrip = {
                 id: uid(), createdAt: new Date().toISOString(), maxDriveHours: o.maxDriveHours,
@@ -356,7 +430,16 @@ export default function App() {
             onClose={() => { setTripId(undefined); setActiveDay(undefined); }}
             onDelete={() => deleteTrip(trip.id)}
             onSelectPlace={select}
+            onAddHotel={(h) => {
+              const id = uid();
+              setPlaces((ps) => [...ps, { id, name: h.name, lat: h.lat, lng: h.lng, address: h.address, category: 'stay', source: 'search', photos: [] }]);
+              return id;
+            }}
           />
+        )}
+        {/* The place card opens from the map or the list, and also over an open itinerary (pin or stop clicked). */}
+        {selected && !pending && (
+          <PlaceDetail key={selected.id} place={selected} readOnly={buyerView} selling={creator && !buyerView} creatorName={current.creator ? creatorName : undefined} onUpdate={(patch) => update(selected.id, patch)} onRemove={() => remove(selected.id)} onClose={() => setSelectedId(undefined)} />
         )}
         {tripsOpen && (
           <TripsPanel
@@ -369,21 +452,39 @@ export default function App() {
 
         {mapsOpen && (
           <MapsPanel
-            maps={maps} currentId={current.id}
+            maps={modeMaps} currentId={current.id} creator={creator}
             onSwitch={switchMap} onCreate={createMap} onRename={renameMap} onDelete={deleteMap}
-            onSell={() => { setMapsOpen(false); setSellOpen(true); }}
+            onSell={() => { setMapsOpen(false); if (creator) setSellOpen(true); else { setMode('creator'); setStoreOpen('setup'); } }}
             onClose={() => setMapsOpen(false)}
           />
         )}
+        {storeOpen === 'setup' && (
+          <StoreSetup store={store} maps={modeMaps} onChange={setStore}
+            onEditMap={(id) => {
+              switchMap(id);
+              if ((maps.find((m) => m.id === id)?.places.length ?? 0) < 3) setStoreOpen('none'); else setSellOpen(true);
+            }}
+            onToggle={togglePublished} onNewMap={() => { setStoreOpen('none'); setMapsOpen(true); }}
+            onSee={() => setStoreOpen('page')} onClose={() => setStoreOpen('none')} />
+        )}
+        {storeOpen === 'page' && (
+          <StorePage store={store} maps={modeMaps} onOpen={(id) => { switchMap(id); setLandingOpen(true); }}
+            onEdit={() => setStoreOpen('setup')} onClose={() => setStoreOpen('none')} />
+        )}
         {sellOpen && (
           <SellPanel
-            map={current}
-            onSave={(l) => { saveListing(l); }}
-            onPreview={() => { setSellOpen(false); setBuyerOpen(true); }}
+            key={current.id} map={current} storeName={store.name.trim()}
+            onSave={(l) => { saveListing(l); if (!store.name.trim()) setStore((s) => ({ ...s, name: l.creatorName })); }}
+            onPreview={() => { setSellOpen(false); setLandingOpen(true); }}
             onClose={() => setSellOpen(false)}
           />
         )}
-        {buyerOpen && <BuyerPreview map={current} onClose={() => setBuyerOpen(false)} onEdit={() => { setBuyerOpen(false); setSellOpen(true); }} />}
+        {landingOpen && current.listing && (
+          <LandingPage map={current} profile={{ ...store, name: creatorName }}
+            onPreview={() => { setLandingOpen(false); setStoreOpen('none'); setBuyerView(true); setSelectedId(undefined); setPending(undefined); fitAll(); }}
+            onEdit={creator ? () => { setLandingOpen(false); setSellOpen(true); } : undefined}
+            onClose={() => setLandingOpen(false)} />
+        )}
 
         {panel === 'import' && (
           <ImportReel
@@ -403,19 +504,43 @@ export default function App() {
   );
 }
 
-function PlanForm({ count, onPlan, onCancel }: { count: number; onPlan: (o: PlanOptions) => void; onCancel: () => void }) {
+function PlanForm({ places, onPlan, onCancel }: { places: Place[]; onPlan: (o: PlanOptions, fromBucket: boolean) => void; onCancel: () => void }) {
+  const bucket = places.filter((p) => p.bucket);
+  const [fromBucket, setFromBucket] = useState(bucket.length > 0);
   const [nights, setNights] = useState(3);
   const [drive, setDrive] = useState(2);
   const [pace, setPace] = useState<PlanOptions['pace']>('balanced');
   const [onlyMustSee, setOnlyMustSee] = useState(false);
   return (
     <div className="sheet" role="dialog" aria-label="Plan a trip">
-      <h2>Plan a trip from {count} places</h2>
+      <h2>Plan my trip</h2>
+      {bucket.length > 0 ? (
+        <>
+          <div className="bucket__from" role="radiogroup" aria-label="Plan from">
+            <label><input type="radio" checked={fromBucket} onChange={() => setFromBucket(true)} /> Bucket list ({bucket.length})</label>
+            <label><input type="radio" checked={!fromBucket} onChange={() => setFromBucket(false)} /> All places ({places.length})</label>
+          </div>
+          {fromBucket && (
+            <div className="bucket">
+              {bucket.map((p) => {
+                const c = categoryById(p.category);
+                return (
+                  <div key={p.id} className="bucket__row">
+                    <span className="bucket__dot" style={{ background: c.color }}><Icon d={c.icon} /></span>
+                    {p.name}
+                    <span className={'bucket__tag' + (p.mustSee ? ' bucket__tag--must' : '')}>{p.category === 'stay' ? 'Hotel' : p.mustSee ? 'Must do' : p.ifTime ? 'If you have time' : c.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : null}
       <div className="grid2">
         <label className="field">Nights
           <input type="number" min={0} max={30} value={nights} onChange={(e) => setNights(Math.max(0, Number(e.target.value)))} />
         </label>
-        <label className="field">Max driving a day: {drive} h
+        <label className="field">Driving per day: up to {drive} h
           <input type="range" min={0.5} max={6} step={0.5} value={drive} onChange={(e) => setDrive(Number(e.target.value))} />
         </label>
       </div>
@@ -427,10 +552,10 @@ function PlanForm({ count, onPlan, onCancel }: { count: number; onPlan: (o: Plan
           </label>
         ))}
       </fieldset>
-      <label className="check"><input type="checkbox" checked={onlyMustSee} onChange={(e) => setOnlyMustSee(e.target.checked)} /> Only must-see places</label>
+      <label className="check"><input type="checkbox" checked={onlyMustSee} onChange={(e) => setOnlyMustSee(e.target.checked)} /> Only must-do places</label>
       <div className="row">
         <button className="btn btn--ghost" onClick={onCancel}>Cancel</button>
-        <button className="btn btn--primary" onClick={() => onPlan({ nights, maxDriveHours: drive, pace, onlyMustSee })}>Build itinerary</button>
+        <button className="btn btn--primary" onClick={() => onPlan({ nights, maxDriveHours: drive, pace, onlyMustSee }, fromBucket && bucket.length > 0)}>Get my plan</button>
       </div>
     </div>
   );
@@ -563,44 +688,44 @@ function ImportReel({ near, onClose, onAdd }: { near: { lat: number; lng: number
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" role="dialog" aria-label="Import from Instagram" onClick={(e) => e.stopPropagation()}>
+      <div className="modal" role="dialog" aria-label="Add a reel" onClick={(e) => e.stopPropagation()}>
         <div className="modal__head">
-          <h2>Import from an Instagram reel</h2>
+          <h2>Add a reel</h2>
           <button className="icon-btn" aria-label="Close" onClick={onClose}><Icon d="M6 6l12 12M18 6L6 18" /></button>
         </div>
-        <label className="field">Paste a reel link, or a saved collection link on a computer
+        <label className="field">Paste a link to a reel or a saved collection
           <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.instagram.com/reel/…" autoFocus />
         </label>
         {collection && <CollectionImport link={collection} />}
-        {url.trim() && !collection && !isReelLink(url.trim()) && <p className="warn small">That doesn’t look like an Instagram reel or saved-collection link.</p>}
+        {url.trim() && !collection && !isReelLink(url.trim()) && <p className="warn small">This isn’t a link to a reel or a saved collection.</p>}
         {status === 'reading' && <p className="muted small">Reading the reel…</p>}
         {status === 'read' && (
           <div className="caption-box">
             <CreatorHeader reel={reel} reelUrl={url.trim()} />
             {gallery.length > 0 && <Carousel photos={gallery} alt="Reel" />}
-            {framesState === 'loading' && <p className="muted small">Taking key frames from the video…</p>}
-            {framesState === 'failed' && <p className="muted small">Couldn’t take frames from this video, so only the cover is shown.</p>}
+            {framesState === 'loading' && <p className="muted small">Getting photos from the video…</p>}
+            {framesState === 'failed' && <p className="muted small">Only the cover photo is available.</p>}
             <CaptionBlock reel={reel} onSave={(patch) => { const next = { ...reel, ...patch }; setReel(next); findPlaces(`${next.caption ?? ''}\n${next.captionOriginal ?? ''}`); }} />
           </div>
         )}
         {status === 'failed' && (
           <>
-            <p className="warn small">{error} You can paste the caption below instead.</p>
+            <p className="warn small">{error} Paste the caption instead.</p>
             <label className="field">Caption
-              <textarea rows={4} value={caption} onChange={(e) => setReel({ ...reel, caption: e.target.value })} placeholder="📍 Pastéis de Belém — best custard tarts in Lisbon…" />
+              <textarea rows={4} value={caption} onChange={(e) => setReel({ ...reel, caption: e.target.value })} placeholder="📍 Les Deux Magots, Paris" />
             </label>
             <button className="btn btn--primary" onClick={() => findPlaces(caption)} disabled={busy || caption.trim().length < 3}>{busy ? 'Finding places…' : 'Find places'}</button>
           </>
         )}
         {(status === 'read' || status === 'failed') && (
-          <label className="field">My notes about this reel
-            <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. order the octopus, go before sunset" />
+          <label className="field">Notes
+            <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. go before sunset" />
           </label>
         )}
         {busy && status === 'read' && <p className="muted small">Finding places on the map…</p>}
         {found && (
           <div className="found">
-            {found.length === 0 && <p className="muted">No place names found in the caption.</p>}
+            {found.length === 0 && <p className="muted">No places found in the caption.</p>}
             {found.map((f) => (
               <div key={f.phrase} className="found__item">
                 <div className="muted small">Found “{f.phrase}”</div>
@@ -617,6 +742,10 @@ function ImportReel({ near, onClose, onAdd }: { near: { lat: number; lng: number
                 })}
               </div>
             ))}
+            {!busy && (
+              <FindOnMap near={near} open={found.every((f) => f.matches.length === 0)}
+                onPick={(m) => onAdd(m, url.trim(), reel, gallery.slice(0, 10), note, undefined, lessonBase.current ? { ...lessonBase.current, method: 'none', guess: undefined } : undefined)} />
+            )}
           </div>
         )}
       </div>

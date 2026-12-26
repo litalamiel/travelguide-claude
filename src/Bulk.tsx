@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES, categoryById } from './categories';
 import { Carousel } from './Place';
 import { englishFor, keyFrames } from './reel';
-import { analyzeCaption, countryOf, findCaptionPlace, type SearchResult } from './geocode';
+import { analyzeCaption, countryOf, distKm, findCaptionPlace, sameName, searchPlaces, type SearchResult } from './geocode';
+import { fileToDataUrl } from './photos';
 import type { CategoryId, Place } from './types';
 import { smartGuess, teach, type LessonDraft } from './learn';
 
@@ -42,9 +43,9 @@ const A=${JSON.stringify(appOrigin)};
 if(!/(^|\\.)instagram\\.com$/.test(location.hostname)){alert('Open one of your saved collections on instagram.com, then click Send to Travel Maps.');return}
 if(window.__tmBusy)return;window.__tmBusy=1;
 const b=document.createElement('div');
-b.style.cssText='position:fixed;right:20px;top:20px;z-index:2147483647;width:300px;background:#fff;color:#0f172a;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.3);padding:16px;border-top:5px solid #0f766e;font:14px/1.45 system-ui,sans-serif';
+b.style.cssText='position:fixed;right:20px;top:20px;z-index:2147483647;width:300px;background:#fff;color:#17293A;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.3);padding:16px;border-top:5px solid #17293A;font:14px/1.45 system-ui,sans-serif';
 document.body.appendChild(b);
-const s=h=>{b.innerHTML='<div style="display:flex;justify-content:space-between"><b style="font-size:15px">📍 Travel Maps</b><span id="tmx" style="cursor:pointer;color:#475569">✕</span></div><div style="margin-top:8px">'+h+'</div>';b.querySelector('#tmx').onclick=()=>{b.remove();window.__tmBusy=0}};
+const s=h=>{b.innerHTML='<div style="display:flex;justify-content:space-between"><b style="font-size:15px">📍 Travel Maps</b><span id="tmx" style="cursor:pointer;color:#52646F">✕</span></div><div style="margin-top:8px">'+h+'</div>';b.querySelector('#tmx').onclick=()=>{b.remove();window.__tmBusy=0}};
 const c=new Set();
 const g=()=>document.querySelectorAll('a[href]').forEach(a=>{const m=a.getAttribute('href').match(/\\/(?:p|reels?|tv)\\/([\\w-]{5,})/);if(m)c.add(m[1])});
 let last=-1,still=0;
@@ -53,7 +54,7 @@ window.scrollTo(0,0);window.__tmBusy=0;
 let n=(location.pathname.match(/\\/saved\\/([^/]+)/)||[])[1]||'Saved reels';try{n=decodeURIComponent(n).replace(/[-_]+/g,' ')}catch(e){}
 if(!c.size){s('No reels found on this page. Open one of your saved collections on instagram.com and try again.');return}
 const u=A+'/#reels='+encodeURIComponent(JSON.stringify({c:n,l:[...c]}));
-s('Collected <b>'+c.size+' reels</b> from “'+n.replace(/</g,'')+'”.<a href="'+u+'" target="_blank" style="display:block;margin-top:12px;background:#0f766e;color:#fff;text-align:center;font-weight:700;border-radius:12px;padding:10px;text-decoration:none">Back to Travel Maps</a><div style="margin-top:6px;color:#475569;font-size:12px">Nothing on Instagram is changed.</div>');
+s('Collected <b>'+c.size+' reels</b> from “'+n.replace(/</g,'')+'”.<a href="'+u+'" target="_blank" style="display:block;margin-top:12px;background:#17293A;color:#fff;text-align:center;font-weight:700;border-radius:12px;padding:10px;text-decoration:none">Back to Travel Maps</a><div style="margin-top:6px;color:#52646F;font-size:12px">Nothing on Instagram is changed.</div>');
 })()`;
   return 'javascript:' + encodeURIComponent(code.replace(/\n/g, ''));
 }
@@ -77,6 +78,16 @@ export interface BulkPlace {
   method?: LessonDraft['method'];
   ai?: LessonDraft['ai'];
   captionEn?: string;
+  /** The user searched the map for this reel's place themselves. */
+  manual?: boolean;
+  /** Far from the rest of the collection and no namesake nearby: the user should check it. */
+  far?: boolean;
+  /** What the app first suggested, kept for the learning memory when the user changes the place. */
+  firstGuess?: SearchResult;
+  /** The user's notes about the place. */
+  note?: string;
+  /** Photos the user chose (reel images, key frames, their own). Unset: all the reel's images and frames. */
+  photos?: string[];
 }
 export interface BulkReel { code: string; status: 'waiting' | 'reading' | 'done' | 'none' | 'failed'; data?: ReelData; frames?: string[]; framesState?: 'loading' | 'done' | 'none' }
 
@@ -102,6 +113,14 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
       const [top] = [...countries.entries()].sort((a, b) => b[1] - a[1]);
       return top && top[1] >= 2 ? top[0] : undefined;
     };
+    // Where the collection is: most saved reels are about one area (LA, Tyrol…). The clear matches show it,
+    // so searches lean there and a lone match far away ("Gentry Market" in Iowa for an LA list) is checked again.
+    const anchors: SearchResult[] = [];
+    const home = () => homeOf(anchors);
+    const nearNow = () => home()?.center ?? nearRef.current;
+    const read: { key: string; caption: string }[] = [];
+    // Every place this reader found, for the final check (the user's later edits are respected there).
+    const mine: BulkPlace[] = [];
     const readOne = async (code: string) => {
       patch(code, { status: 'reading' });
       try {
@@ -111,7 +130,7 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
         if (!r.ok || !data.caption) { patch(code, { status: 'failed' }); return; }
         const found: BulkPlace[] = [];
         // The learned guess first: a reel people already confirmed, or Claude's reading.
-        const smart = await smartGuess({ code, caption: data.caption, author: data.author, images: data.images ?? [] }, nearRef.current, search).catch(() => undefined);
+        const smart = await smartGuess({ code, caption: data.caption, author: data.author, images: data.images ?? [] }, nearNow(), search).catch(() => undefined);
         if (stop) return;
         const english = await englishFor(data.caption);
         const ai = smart?.ai;
@@ -122,7 +141,7 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
           // A collection named after a country ("austria") keeps matches in that country.
           const p = !countryOf(p0.area) && batchCountry ? { ...p0, area: [p0.area, batch.name].filter(Boolean).join(', ') } : p0;
           try {
-            const f = await search(() => findCaptionPlace(p, nearRef.current));
+            const f = await search(() => findCaptionPlace(p, nearNow()));
             if (stop) return;
             let results = f.results;
             // Otherwise, unsure matches prefer the country most of the collection's clear matches are in.
@@ -131,6 +150,9 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
               const inMain = results.filter((r) => r.cc === main);
               results = inMain.length ? inMain : results;
             }
+            // Options to pick from: the ones near the rest of the collection first.
+            const h = home();
+            if (!f.confident && h) results = [...results].sort((a, b) => distKm(a, h.center) - distKm(b, h.center));
             if (f.confident && results[0]?.cc) countries.set(results[0].cc, (countries.get(results[0].cc) ?? 0) + 1);
             if (results.length) {
               found.push({ key: `${code}:${p.query}`, code, phrase: p.query, matches: results.slice(0, f.confident ? 1 : 3), choice: 0, sure: f.confident, keep: f.confident, weak: p.from === 'name' || p.from === 'hashtag', method: 'rules', ai, captionEn: english });
@@ -145,6 +167,9 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
         if (found.length && found.every((f) => f.weak)) { const first = found.find((f) => f.sure); if (first) found.splice(0, found.length, first); }
         else if (found.some((f) => f.sure)) found.splice(0, found.length, ...found.filter((f) => f.sure || !f.weak));
         patch(code, { status: found.length ? 'done' : 'none', data });
+        found.filter((f) => f.sure).forEach((f) => anchors.push(f.matches[0]));
+        found.forEach((f) => read.push({ key: f.key, caption: data.caption ?? '' }));
+        mine.push(...found);
         // The same place from two reels is kept once.
         const near = (a: SearchResult, b: SearchResult) => Math.abs(a.lat - b.lat) < 0.003 && Math.abs(a.lng - b.lng) < 0.004;
         setPlaces((ps) => [...ps, ...found.filter((f, i) => !ps.some((q) => near(q.matches[q.choice], f.matches[0])) && !found.slice(0, i).some((q) => near(q.matches[0], f.matches[0])))]);
@@ -152,12 +177,58 @@ export function useBulkReader(batch: ReelBatch | undefined, near: { lat: number;
         if (!stop) patch(code, { status: 'failed' });
       }
     };
+    // When every reel is read: a clear match far from all the others is checked again near the collection's area.
+    const recheck = async () => {
+      const h = home();
+      if (!h || stop) return;
+      for (const p of mine) {
+        if (stop) return;
+        const m = p.matches[p.choice];
+        if (!p.sure || p.manual || p.method === 'memory' || !m || !isLoneOutlier(m, anchors, h)) continue;
+        // The caption names that far town itself ("…in New Hampton"): it's right.
+        const caption = read.find((r) => r.key === p.key)?.caption ?? '';
+        const town = m.address.split(',').map((x) => x.trim()).filter((x) => x.length > 2 && !/\d/.test(x));
+        if (town.some((t) => caption.toLowerCase().includes(t.toLowerCase()))) continue;
+        let nearby: SearchResult[] = [];
+        try {
+          nearby = (await search(() => searchPlaces(p.phrase, h.center, [], 10)))
+            .filter((r) => sameName(r.name, p.phrase) && distKm(r, h.center) <= REGION_KM)
+            .sort((a, b) => distKm(a, h.center) - distKm(b, h.center));
+        } catch { /* keep it as found */ }
+        if (stop) return;
+        const fix: Partial<BulkPlace> = nearby.length
+          ? { matches: [...nearby.slice(0, 2).map((r) => ({ ...r, category: p.category ?? m.category })), m], choice: 0, sure: nearby.length === 1, keep: nearby.length === 1, firstGuess: m }
+          : { sure: false, keep: false, far: true };
+        setPlaces((ps) => ps.map((q) => (q.key === p.key && !q.manual && q.matches[q.choice] === m ? { ...q, ...fix } : q)));
+      }
+    };
     const queue = [...batch.codes];
     const worker = async () => { while (!stop && queue.length) await readOne(queue.shift()!); };
-    worker(); worker();
+    Promise.all([worker(), worker()]).then(recheck).catch(() => {});
     return () => { stop = true; };
   }, [batch]);
   return { reels, places, setPlaces, setReels };
+}
+
+const REGION_KM = 300;
+/** The area most of the clear matches are in: at least 3 of them, and at least 60% within 300 km of each other. */
+export function homeOf(anchors: SearchResult[]): { center: { lat: number; lng: number }; members: SearchResult[] } | undefined {
+  if (anchors.length < 3) return undefined;
+  let best: SearchResult[] = [];
+  for (const a of anchors) {
+    const close = anchors.filter((b) => distKm(a, b) <= REGION_KM);
+    if (close.length > best.length) best = close;
+  }
+  if (best.length < 3 || best.length < anchors.length * 0.6) return undefined;
+  const lat = best.reduce((s, x) => s + x.lat, 0) / best.length;
+  const lng = best.reduce((s, x) => s + x.lng, 0) / best.length;
+  return { center: { lat, lng }, members: best };
+}
+/** Far from the collection's area and with no other clear match near it (a second trip area has company). */
+export function isLoneOutlier(m: SearchResult, anchors: SearchResult[], h: { center: { lat: number; lng: number } }) {
+  if (distKm(m, h.center) <= REGION_KM) return false;
+  const company = anchors.filter((a) => a !== m && distKm(a, m) <= REGION_KM).length;
+  return company === 0;
 }
 
 /** Send every reviewed place to the learning memory: kept ones with what the user chose, the rest as turned down. */
@@ -167,7 +238,7 @@ export function teachBulk(places: BulkPlace[], reels: BulkReel[]) {
     const m = p.matches[p.choice];
     const draft: LessonDraft = {
       shortcode: p.code, author: d.author, caption: d.caption, captionEn: p.captionEn, cover: d.images?.[0],
-      method: p.method ?? 'rules', guess: p.matches[0], ai: p.ai, flow: 'bulk',
+      method: p.manual && !p.firstGuess ? 'none' : p.method ?? 'rules', guess: p.firstGuess ?? (p.manual ? undefined : p.matches[0]), ai: p.ai, flow: 'bulk',
     };
     teach(draft, p.keep && m ? { ...m, category: p.category ?? m.category } : undefined);
   }
@@ -180,7 +251,8 @@ export function toPlaces(places: BulkPlace[], reels: BulkReel[], uid: () => stri
     const d = reels.find((r) => r.code === p.code)?.data ?? {};
     return {
       id: uid(), name: m.name, lat: m.lat, lng: m.lng, address: m.address, category: p.category ?? m.category,
-      source: 'reel', reelUrl: reelUrl(p.code), photos: [...(d.images ?? []), ...(reels.find((r) => r.code === p.code)?.frames ?? [])].slice(0, 10),
+      source: 'reel', reelUrl: reelUrl(p.code), note: p.note || undefined,
+      photos: (p.photos ?? [...(d.images ?? []), ...(reels.find((r) => r.code === p.code)?.frames ?? [])]).slice(0, 10),
       reel: { caption: d.caption, author: d.author, authorName: d.authorName, avatar: d.avatar },
     };
   });
@@ -259,7 +331,8 @@ function MapPicker({ maps, target, onChange, collection }: {
   );
 }
 
-export function BulkReview({ batch, reels, places, setPlaces, setReels, focus, onFocus, onAdd, onClose, maps, target, onTarget }: {
+export function BulkReview({ batch, reels, places, setPlaces, setReels, focus, onFocus, onAdd, onClose, maps, target, onTarget, near }: {
+  near: { lat: number; lng: number };
   maps: { id: string; name: string; count: number }[];
   target: BulkTarget;
   onTarget: (t: BulkTarget) => void;
@@ -277,10 +350,16 @@ export function BulkReview({ batch, reels, places, setPlaces, setReels, focus, o
   const reading = doneCount < reels.length;
   const keep = places.filter((p) => p.keep).length;
   const toPick = places.filter((p) => !p.sure && !p.keep).length;
-  const nothing = reels.filter((r) => r.status === 'none' || r.status === 'failed');
+  // Reels with no place: readable ones can be added by hand; unreadable ones are only listed.
+  const toAdd = reels.filter((r) => r.status === 'none' && !places.some((p) => p.code === r.code));
+  const nothing = reels.filter((r) => r.status === 'failed');
+  const openReel = focus?.startsWith('add:') ? toAdd.find((r) => `add:${r.code}` === focus) : undefined;
   const listRef = useRef<HTMLDivElement>(null);
   const set = (key: string, patch: Partial<BulkPlace>) => setPlaces((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p)));
   const open = places.find((p) => p.key === focus);
+  // Searches on the card lean towards the collection's area (an LA list finds the LA "Gentry Market").
+  const homeCenter = homeOf(places.filter((p) => p.sure).map((p) => p.matches[p.choice]))?.center;
+  const searchNear = homeCenter ?? near;
 
   useEffect(() => {
     if (focus) listRef.current?.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -293,7 +372,7 @@ export function BulkReview({ batch, reels, places, setPlaces, setReels, focus, o
           <div>
             <h2>{batch.name} · {reels.length} {reels.length === 1 ? 'reel' : 'reels'}</h2>
             <div className="muted small">
-              {reading ? `Reading ${doneCount} of ${reels.length} · ` : ''}{places.length} found{toPick ? ` · ${toPick} to pick` : ''}{nothing.length ? ` · ${nothing.length} with no place` : ''}
+              {reading ? `Reading ${doneCount} of ${reels.length} · ` : ''}{places.length} found{toPick ? ` · ${toPick} to pick` : ''}{toAdd.length ? ` · ${toAdd.length} to add yourself` : ''}{nothing.length ? ` · ${nothing.length} couldn’t be read` : ''}
             </div>
           </div>
           <button className="icon-btn" aria-label="Close without adding" onClick={onClose}>✕</button>
@@ -314,7 +393,11 @@ export function BulkReview({ batch, reels, places, setPlaces, setReels, focus, o
                   <span className="brow__text">
                     <strong>{m.name}</strong>
                     <small>{c.label} · {m.address || p.phrase}</small>
-                    {p.sure || p.matches.length === 1
+                    {p.manual
+                      ? <span className="bchip bchip--me">Added by you</span>
+                      : p.far
+                      ? <span className="bchip bchip--ask">Check location · far from the rest</span>
+                      : p.sure || p.matches.length === 1
                       ? <span className="bchip bchip--ok">Clear match</span>
                       : <span className="bchip bchip--ask">{p.keep ? 'Picked' : 'Pick one'} · {p.matches.length} options</span>}
                   </span>
@@ -325,13 +408,29 @@ export function BulkReview({ batch, reels, places, setPlaces, setReels, focus, o
           {reels.filter((r) => r.status === 'reading' || r.status === 'waiting').length > 0 && (
             <div className="brow brow--wait muted small">Reading {reels.filter((r) => r.status === 'reading' || r.status === 'waiting').length} more reels…</div>
           )}
+          {toAdd.map((r) => {
+            const k = `add:${r.code}`;
+            const cover = r.data?.images?.[0];
+            const line = (r.data?.caption ?? '').replace(/\s+/g, ' ').trim();
+            return (
+              <div key={k} data-key={k} className={'brow brow--add' + (focus === k ? ' brow--on' : '')}>
+                <span className="brow__spacer" aria-hidden="true" />
+                <button className="brow__main" onClick={() => onFocus(focus === k ? undefined : k)} aria-expanded={focus === k}>
+                  <span className="brow__cover">{cover && <img src={cover} alt="" />}</span>
+                  <span className="brow__text">
+                    <strong>{r.data?.author ? `@${r.data.author}` : 'Reel'}</strong>
+                    <small>{line ? `“${line.slice(0, 48)}${line.length > 48 ? '…' : ''}”` : 'No caption'}</small>
+                    <span className="bchip bchip--add">Add it yourself</span>
+                  </span>
+                </button>
+              </div>
+            );
+          })}
           {nothing.length > 0 && (
             <details className="bulk__none">
-              <summary>{nothing.length} {nothing.length === 1 ? 'reel' : 'reels'} with no place we could find</summary>
+              <summary>{nothing.length} {nothing.length === 1 ? 'reel' : 'reels'} we couldn’t read</summary>
               {nothing.map((r) => (
-                <a key={r.code} href={reelUrl(r.code)} target="_blank" rel="noreferrer" className="small">
-                  {r.data?.author ? `@${r.data.author}` : r.code} · {r.status === 'failed' ? 'couldn’t read' : 'no place in caption'} ↗
-                </a>
+                <a key={r.code} href={reelUrl(r.code)} target="_blank" rel="noreferrer" className="small">{r.code} · open on Instagram ↗</a>
               ))}
             </details>
           )}
@@ -344,27 +443,48 @@ export function BulkReview({ batch, reels, places, setPlaces, setReels, focus, o
         </div>
       </aside>
       {open && (
-        <ReelCard key={open.key} place={open} reel={reels.find((r) => r.code === open.code)} setReels={setReels}
+        <ReelCard key={open.key} place={open} reel={reels.find((r) => r.code === open.code)} setReels={setReels} near={searchNear}
           onChange={(patch) => set(open.key, patch)} onFocus={() => onFocus(open.key)} onClose={() => onFocus(undefined)} />
+      )}
+      {openReel && (
+        <ReelCard key={`add:${openReel.code}`} reel={openReel} setReels={setReels} near={searchNear} onClose={() => onFocus(undefined)}
+          onCreate={(p) => { setPlaces((ps) => [...ps, p]); onFocus(p.key); }} />
       )}
     </>
   );
 }
 
-/** The reel behind one found place: big frames, creator, caption, category and place options. */
-function ReelCard({ place, reel, setReels, onChange, onFocus, onClose }: {
-  place: BulkPlace;
+/**
+ * The reel behind one found place: big frames, creator, caption, category, notes and photos.
+ * With no place yet (nothing found in the caption), the user searches the map for it here.
+ */
+function ReelCard({ place, reel, setReels, onChange, onFocus, onClose, onCreate, near }: {
+  place?: BulkPlace;
   reel?: BulkReel;
   setReels: (fn: (rs: BulkReel[]) => BulkReel[]) => void;
-  onChange: (patch: Partial<BulkPlace>) => void;
-  onFocus: () => void;
+  onChange?: (patch: Partial<BulkPlace>) => void;
+  onFocus?: () => void;
   onClose: () => void;
+  /** Called when the user picks a place for a reel that had none. */
+  onCreate?: (p: BulkPlace) => void;
+  near: { lat: number; lng: number };
 }) {
   const d = reel?.data ?? {};
-  const m = place.matches[place.choice];
-  const cat = place.category ?? m.category;
+  const m = place ? place.matches[place.choice] : undefined;
+  // Before a place is picked, what the user fills in waits here.
+  const [draft, setDraft] = useState<{ category?: CategoryId; note?: string; photos?: string[] }>({});
+  const cat: CategoryId = place?.category ?? m?.category ?? draft.category ?? 'sights';
+  const note = place ? place.note ?? '' : draft.note ?? '';
   const [more, setMore] = useState(false);
   const [allCats, setAllCats] = useState(false);
+  const [searching, setSearching] = useState(!place);
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const patch = (p: Partial<BulkPlace>) => (place ? onChange?.(p) : setDraft((x) => ({ ...x, ...p })));
+
   // Key frames are taken when a reel is opened (Instagram gives no video for reels with licensed music).
   useEffect(() => {
     if (!reel || !d.video || reel.framesState) return;
@@ -375,52 +495,191 @@ function ReelCard({ place, reel, setReels, onChange, onFocus, onClose }: {
       .catch(() => setReels((rs) => rs.map((r) => (r.code === code ? { ...r, framesState: 'none' } : r))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reel?.code]);
-  const photos = [...(d.images ?? []), ...(reel?.frames ?? [])];
+
+  // Search the map as the user types.
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 3) { setResults([]); return; }
+    let live = true;
+    const t = setTimeout(async () => {
+      setBusy(true); setErr('');
+      try { const rs = await searchPlaces(text, near, [], 6); if (live) setResults(rs); }
+      catch { if (live) setErr('The map search isn’t answering right now. Try again in a moment.'); }
+      finally { if (live) setBusy(false); }
+    }, 450);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+
+  const reelPhotos = [...(d.images ?? []), ...(reel?.frames ?? [])];
+  const chosen = (place ? place.photos : draft.photos) ?? reelPhotos;
+  const own = chosen.filter((x) => !reelPhotos.includes(x));
+  const tiles = [...reelPhotos, ...own];
+  const togglePhoto = (src: string) => patch({ photos: chosen.includes(src) ? chosen.filter((x) => x !== src) : [...chosen, src].slice(0, 10) });
+  const upload = async (files: FileList | null) => {
+    if (!files) return;
+    const add: string[] = [];
+    for (const f of Array.from(files).slice(0, 10)) { try { add.push(await fileToDataUrl(f)); } catch { /* skip */ } }
+    patch({ photos: [...chosen, ...add].slice(0, 10) });
+  };
+
+  const pick = (r: SearchResult) => {
+    const category = place?.category ?? draft.category ?? r.category;
+    if (place) {
+      onChange?.({ matches: [r], choice: 0, sure: true, keep: true, manual: true, far: false, category, firstGuess: place.firstGuess ?? (place.manual ? undefined : place.matches[place.choice]) });
+      onFocus?.();
+    } else if (reel) {
+      onCreate?.({ key: `${reel.code}:manual`, code: reel.code, phrase: r.name, matches: [r], choice: 0, sure: true, keep: true, manual: true, method: 'none', category, note: draft.note, photos: draft.photos });
+    }
+    setSearching(false); setQ(''); setResults([]);
+  };
+
   const caption = d.caption ?? '';
   const shownCats = allCats ? CATEGORIES.map((c) => c.id) : Array.from(new Set([cat, 'stay', 'eat', 'nature', 'experiences', 'views'] as CategoryId[]));
+  const title = m?.name ?? (d.author ? `Reel by @${d.author}` : 'This reel');
   return (
-    <section className="bcard" aria-label={`Reel for ${m.name}`}>
+    <section className="bcard" aria-label={m ? `Reel for ${m.name}` : 'Add this reel’s place yourself'}>
       <button className="icon-btn bcard__close" aria-label="Close reel" onClick={onClose}>✕</button>
       <div className="bcard__media">
-        {photos.length ? <Carousel key={photos.length} photos={photos} alt={`From the reel about ${m.name}`} /> : <div className="bcard__nomedia muted small">No images from this reel</div>}
+        {reelPhotos.length ? <Carousel key={reelPhotos.length} photos={reelPhotos} alt={`From the reel ${m ? `about ${m.name}` : ''}`} /> : <div className="bcard__nomedia muted small">No images from this reel</div>}
       </div>
-      {reel?.framesState === 'loading' && <p className="muted small bcard__pad">Taking key frames from the video…</p>}
-      {reel?.data && !d.video && <p className="muted small bcard__pad">Instagram didn’t share this reel’s video (usually because of licensed music), so only the cover is shown.</p>}
+      {reel?.framesState === 'loading' && <p className="muted small bcard__pad">Getting photos from the video…</p>}
+      {reel?.data && !d.video && <p className="muted small bcard__pad">Only the cover photo is available.</p>}
       <div className="bcard__body">
-        <div className="bcard__title">
-          <CatIcon id={cat} size={36} />
-          <div><strong>{m.name}</strong><div className="muted small">{categoryById(cat).label} · {m.address}</div></div>
-        </div>
+        {m ? (
+          <div className="bcard__title">
+            <CatIcon id={cat} size={36} />
+            <div><strong>{m.name}</strong><div className="muted small">{categoryById(cat).label}</div></div>
+          </div>
+        ) : (
+          <p className="small bcard__lead"><strong>We couldn’t find this place.</strong> <span className="muted">Search for it below.</span></p>
+        )}
+        {searching ? (
+          <div className="bcard__find">
+            <label className="bcard__label" htmlFor={`find-${title}`}>{place ? 'Location' : 'Where is it?'}</label>
+            <div className="bcard__searchrow">
+              <input id={`find-${title}`} className="bcard__input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a place" autoFocus />
+              {place && <button className="bcard__x" aria-label="Cancel editing the location" onClick={() => { setSearching(false); setQ(''); }}>✕</button>}
+            </div>
+            {busy && <div className="muted small">Searching the map…</div>}
+            {err && <div className="warn small">{err}</div>}
+            {results.length > 0 && (
+              <div className="bcard__results" role="listbox" aria-label="Places on the map">
+                {results.map((r, i) => (
+                  <button key={i} role="option" aria-selected={false} onClick={() => pick(r)}>
+                    <strong>{r.name}</strong><small>{categoryById(r.category).label} · {r.address}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            {q.trim().length >= 3 && !busy && !err && !results.length && <div className="muted small">No results. Try a shorter name or add the city.</div>}
+            {place && <div className="muted small bcard__hint">Not listed? Drag the pin on the map to the right spot.</div>}
+          </div>
+        ) : m && (
+          <div className="bcard__locwrap">
+            <div className="bcard__label">Location</div>
+            <div className="bloc">
+              <div className="bloc__text">
+                <strong>{m.address.split(',')[0] || m.name}</strong>
+                <small>{m.address.split(',').slice(1).join(',').trim() || (place?.far ? 'Far from the rest of this collection' : '')}</small>
+              </div>
+              <button className="bloc__edit" onClick={() => setSearching(true)} aria-label={`Edit the location of ${m.name}`}>Edit</button>
+            </div>
+            {place?.far && <div className="warn small bcard__hint">This is far from the other places in this collection. Check it, or tap Edit.</div>}
+            <div className="muted small bcard__hint">You can also drag the pin on the map.</div>
+          </div>
+        )}
         <div className="bcard__creator">
           {d.avatar ? <img src={d.avatar} alt="" /> : <span className="bcard__av" aria-hidden="true">{(d.author ?? '?')[0]?.toUpperCase()}</span>}
           <strong>{d.author ? `@${d.author}` : 'Instagram'}</strong>
-          <a href={reelUrl(place.code)} target="_blank" rel="noreferrer">Watch reel ↗</a>
+          <a href={reelUrl(reel?.code ?? place?.code ?? '')} target="_blank" rel="noreferrer">Watch reel ↗</a>
         </div>
         {caption && (
           <p className={'bcard__caption' + (more ? '' : ' bcard__caption--short')}>{caption}</p>
         )}
         {caption.length > 180 && <button className="linkbtn" onClick={() => setMore(!more)}>{more ? 'Show less' : 'Show more'}</button>}
-        {!place.sure && place.matches.length > 1 && (
+        {place && !place.manual && !place.sure && place.matches.length > 1 && (
           <div className="bcard__opts">
             <div className="small"><strong>Which place is it?</strong> <span className="muted">From “{place.phrase}”</span></div>
             {place.matches.map((o, i) => (
               <label key={i} className={'bopt' + (i === place.choice ? ' bopt--on' : '')}>
-                <input type="radio" name={place.key} checked={i === place.choice} onChange={() => { onChange({ choice: i, keep: true }); onFocus(); }} />
+                <input type="radio" name={place.key} checked={i === place.choice} onChange={() => { onChange?.({ choice: i, keep: true }); onFocus?.(); }} />
                 <span><strong>{o.name}</strong><small>{categoryById(o.category).label} · {o.address}</small></span>
               </label>
             ))}
           </div>
         )}
+        <div className="bcard__label">Category</div>
         <div className="bcard__cats" role="group" aria-label="Category">
           {shownCats.map((id) => {
             const c = categoryById(id);
-            return <button key={id} className={'pillbtn' + (id === cat ? ' pillbtn--on' : '')} aria-pressed={id === cat} onClick={() => onChange({ category: id })}>{c.label}</button>;
+            return <button key={id} className={'pillbtn' + (id === cat ? ' pillbtn--on' : '')} aria-pressed={id === cat} onClick={() => patch({ category: id })}>{c.label}</button>;
           })}
           {!allCats && <button className="pillbtn" onClick={() => setAllCats(true)}>More…</button>}
         </div>
-        <label className="check"><input type="checkbox" checked={place.keep} onChange={(e) => onChange({ keep: e.target.checked })} /> Add this place to the map</label>
+        <label className="bcard__label" htmlFor={`note-${title}`}>Notes</label>
+        <textarea id={`note-${title}`} className="bcard__note" rows={2} value={note} onChange={(e) => patch({ note: e.target.value })} placeholder="e.g. go early, book ahead" />
+        <div className="bcard__label">Photos · {chosen.length} chosen</div>
+        <div className="bphotos">
+          {tiles.map((src, i) => {
+            const on = chosen.includes(src);
+            return (
+              <button key={i} className={'bphoto' + (on ? ' bphoto--on' : '')} aria-pressed={on} aria-label={`${on ? 'Remove' : 'Use'} photo ${i + 1}`} onClick={() => togglePhoto(src)}>
+                <img src={src} alt="" />
+              </button>
+            );
+          })}
+          {chosen.length < 10 && <button className="bphoto bphoto--add" aria-label="Add your own photos" onClick={() => fileRef.current?.click()}>＋</button>}
+          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
+        </div>
+        <div className="muted small">Tap photos to choose them.</div>
+        {place && <label className="check"><input type="checkbox" checked={place.keep} onChange={(e) => onChange?.({ keep: e.target.checked })} /> Add this place to the map</label>}
+        {place?.manual && <button className="btn btn--primary bcard__done" onClick={onClose}>Done</button>}
       </div>
     </section>
+  );
+}
+
+/** Search the map for a reel's place yourself (single pasted reel). */
+export function FindOnMap({ near, onPick, open: startOpen }: { near: { lat: number; lng: number }; onPick: (r: SearchResult) => void; open: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => setOpen((o) => o || startOpen), [startOpen]);
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 3) { setResults([]); return; }
+    let live = true;
+    const t = setTimeout(async () => {
+      setBusy(true); setErr('');
+      try { const rs = await searchPlaces(text, near, [], 6); if (live) setResults(rs); }
+      catch { if (live) setErr('The map search isn’t answering right now. Try again in a moment.'); }
+      finally { if (live) setBusy(false); }
+    }, 450);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+  if (!open) return <button className="linkbtn" onClick={() => setOpen(true)}>Not the right place? Search the map</button>;
+  return (
+    <div className="bcard__find findmap">
+      {startOpen && <p className="small findmap__lead"><strong>We couldn’t find this place.</strong> <span className="muted">Search for it below.</span></p>}
+      <label className="bcard__label" htmlFor="findmap-q">Where is it?</label>
+      <input id="findmap-q" className="bcard__input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a place" />
+      {busy && <div className="muted small">Searching the map…</div>}
+      {err && <div className="warn small">{err}</div>}
+      {results.length > 0 && (
+        <div className="bcard__results" role="listbox" aria-label="Places on the map">
+          {results.map((r, i) => (
+            <button key={i} role="option" aria-selected={false} onClick={() => onPick(r)}>
+              <strong>{r.name}</strong><small>{categoryById(r.category).label} · {r.address}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {q.trim().length >= 3 && !busy && !err && !results.length && <div className="muted small">No results. Try a shorter name or add the city.</div>}
+    </div>
   );
 }
 
@@ -435,7 +694,7 @@ export function CollectionImport({ link }: { link: { user: string; name: string;
     <div className="coll">
       <div className="coll__det">
         <span className="coll__th" aria-hidden="true">🗂️</span>
-        <div><strong>Saved collection “{link.name}”</strong><div className="muted small">Instagram only shows this to you, so we read it in your browser.</div></div>
+        <div><strong>Saved collection “{link.name}”</strong><div className="muted small">Only you can open it, so we read it in your browser.</div></div>
       </div>
       {phone && <p className="warn small">Importing a whole collection works on a computer. On your phone, paste one reel link at a time.</p>}
       <div className="coll__setup">
