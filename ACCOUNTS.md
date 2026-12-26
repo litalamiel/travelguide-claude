@@ -6,7 +6,7 @@ Accounts were switched on on Dec 26, 2026, with Google login and the European pr
 2. **Database.** SQL Editor > New query > paste `supabase/accounts.sql` > Run. It can be run again safely. Then run `supabase/learning.sql` if this is a new project.
 3. **Google login.** In Google Cloud make an OAuth client (Web application) with the redirect address `https://<project>.supabase.co/auth/v1/callback`. Put its id and secret in Supabase > Authentication > Sign In / Providers > Google.
 4. **Meta login.** On developers.facebook.com make an app with Facebook Login, the same redirect address, and the permissions `public_profile` and `email`. Put its id and secret in Supabase > Providers > Facebook.
-5. **Where login returns.** Supabase > Authentication > URL Configuration: Site URL `https://travelguide-claude.vercel.app`, and `https://travelguide-claude.vercel.app/**` under Redirect URLs. Under Sign In / Providers, turn Email off.
+5. **Where login returns.** Supabase > Authentication > URL Configuration: Site URL `https://mytravelmaps.app`, and `https://mytravelmaps.app/**` and `https://travelguide-claude.vercel.app/**` (the old address, still open) under Redirect URLs. Under Sign In / Providers, turn Email off.
 6. **Vercel.** Add `VITE_SUPABASE_PUBLISHABLE_KEY` with the key that starts with `sb_publishable_`. Change `SUPABASE_URL` and `SUPABASE_SECRET_KEY` to the same project. Redeploy. Do this last: it makes Log in appear.
 
 The European project `travel-maps-europe` already has the database part (Dec 26, 2026). No map is ever removed automatically: a deleted map is marked and kept until the account is deleted.

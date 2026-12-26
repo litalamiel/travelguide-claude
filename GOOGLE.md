@@ -3,7 +3,7 @@
 The map and the place search can run on Google. They switch together, because Google's terms don't allow its place results on another company's map.
 
 ## Switch it on
-1. In Google Cloud: a project with billing, **Maps JavaScript API** and **Places API (New)** turned on, and an API key limited to those two APIs and to `https://travelguide-claude.vercel.app/*`.
+1. In Google Cloud: a project with billing, **Maps JavaScript API** and **Places API (New)** turned on, and an API key limited to those two APIs and to `https://mytravelmaps.app/*` and `https://travelguide-claude.vercel.app/*`.
 2. In Vercel: add the key as `VITE_GOOGLE_MAPS_API_KEY`, then redeploy. The key ends up in the page, as every Google map key does; the website limit is what protects it.
 3. Try it: add `?google=soft` (the site's own map colors, no business icons) or `?google=classic` (Google's usual colors) to the site's address.
 4. For everyone: set `LIVE` in `src/google.ts` to `'soft'` or `'classic'`.

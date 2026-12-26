@@ -52,7 +52,7 @@ Production, Preview and Development, then **Deployments → ⋯ → Redeploy** t
 | `ANTHROPIC_MODEL` (optional) | default `claude-opus-5-5` |
 | `ANTHROPIC_EFFORT` (optional) | default `low` (faster); `medium` reads harder reels better |
 
-Check: open `https://travelguide-claude.vercel.app/api/learn?action=status`. It should say
+Check: open `https://mytravelmaps.app/api/learn?action=status`. It should say
 `{"memory":true,"ai":true,"check":"ok"}`. Otherwise `check` gives Supabase's own reason:
 - `Can't reach … (ENOTFOUND)`: wrong `SUPABASE_URL`, or the free project is paused (Supabase pauses free
   projects after about a week with no activity; open it in the dashboard and click **Restore project**).
@@ -68,7 +68,7 @@ Check: open `https://travelguide-claude.vercel.app/api/learn?action=status`. It 
 - Creators teach fast: after a few of one creator's reels are checked, Claude follows how they write captions.
 
 ## Reading the score
-- Quick look: `https://travelguide-claude.vercel.app/api/learn?action=stats`
+- Quick look: `https://mytravelmaps.app/api/learn?action=stats`
 - With misses and creators: add `&token=<LEARN_ADMIN_TOKEN>`.
 - In Supabase → **Table Editor**, open the views: `accuracy_summary` (last 7 days / 30 days / all time),
   `accuracy_daily` (per day and per method: memory, ai, rules), `recent_misses` (what to look at),
@@ -77,7 +77,7 @@ Check: open `https://travelguide-claude.vercel.app/api/learn?action=status`. It 
   the right category. Watch the `ai` rows climb as lessons pile up.
 
 ## Training your own model later
-- Download: `https://travelguide-claude.vercel.app/api/learn?action=export&format=chat&token=<LEARN_ADMIN_TOKEN>`
+- Download: `https://mytravelmaps.app/api/learn?action=export&format=chat&token=<LEARN_ADMIN_TOKEN>`
 - Each line is one checked reel: the caption (and cover with `&images=1`) and the right place and category.
 - With a few thousand lines, this is enough to fine-tune or evaluate a dedicated model, and to measure any
   new model against the same reels before switching.
