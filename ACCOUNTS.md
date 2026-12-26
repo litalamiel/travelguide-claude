@@ -1,6 +1,6 @@
 # Accounts: how to switch them on
 
-Accounts are built but off. The site keeps saving in the browser until the public key below is in Vercel.
+Accounts were switched on on Dec 26, 2026, with Google login and the European project. While the Google app is in testing, only its test users can log in. Without the public key below, the site keeps saving in the browser only.
 
 1. **Supabase project in Europe.** Project Settings > General shows the region. If it isn't in Europe, make a new project there: a region can't be changed later.
 2. **Database.** SQL Editor > New query > paste `supabase/accounts.sql` > Run. It can be run again safely. Then run `supabase/learning.sql` if this is a new project.
