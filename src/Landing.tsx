@@ -71,8 +71,9 @@ export default function Landing({ hasMaps, creator, onEnter }: { hasMaps: boolea
         <section className="lp-hero">
           <div className="lp-hero__map"><StillMap src={paris} view={{ lat: 48.8655, lng: 2.3015, w: 1500, h: 700, scale: 11500 }} size={38} alt="Map of Paris with saved places" /></div>
           <div className="lp-hero__box">
-            <h1>Your trip on one map</h1>
-            <p>Save places you like. Get a plan for each day.</p>
+            <h1><span>You saved it.</span> <span>Now go there.</span></h1>
+            <p>You have hundreds of saved reels: restaurants, hotels, that one viewpoint. But when you’re finally in the city, you can’t find any of them.</p>
+            <p>Paste your reels and we put each place on a map, then plan your days around them.</p>
             <div className="lp-cta">
               <button className="lp-btn" onClick={() => onEnter('new')}>{start}</button>
               {!hasMaps && <button className="lp-btn lp-btn--light" onClick={() => onEnter('sample')}>See Paris</button>}
@@ -111,9 +112,14 @@ export default function Landing({ hasMaps, creator, onEnter }: { hasMaps: boolea
 
         <section className="lp-creators" id="creators">
           <div>
-            <h2>Sell your maps</h2>
-            <p>Open a store, set your price and share one link.</p>
-            <button className="lp-btn" onClick={() => onEnter('creator')}>Open a store</button>
+            <h2>Your travel knowledge is gold</h2>
+            <p>You spent days finding the best places, filming them and answering “where is this?” in your DMs. Put it all on one map and sell it.</p>
+            <p>Add your places and stories, set your price, and share one link.</p>
+            <div className="lp-cta">
+              <button className="lp-btn" onClick={() => onEnter('creator')}>Open a store</button>
+              {/* Remove once people can pay. */}
+              <span className="lp-soon">Selling is coming soon</span>
+            </div>
           </div>
           <ul>
             {FOR_SALE.map((m) => (
