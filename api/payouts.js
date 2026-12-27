@@ -58,6 +58,8 @@ export default async function handler(req, res) {
     return res.status(200).json({ url: link.url });
   } catch (e) {
     console.error('payouts', e);
+    // Stripe says this until Travel Maps itself has finished signing up for Connect. Trying again wouldn't help the creator.
+    if (/signed up for Connect|platform.profile|responsibilities/i.test(e?.message || '')) return res.status(503).json({ error: 'Getting paid isn’t open to creators yet.' });
     return res.status(502).json({ error: 'Stripe didn’t open. Try again in a moment.' });
   }
 }

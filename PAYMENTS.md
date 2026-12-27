@@ -6,20 +6,24 @@ People buy maps one at a time. Creators pay no subscription. Travel Maps keeps 1
 
 Keep the keys out of chats and out of this repository. They go only into Vercel.
 
-1. In Stripe, stay in test mode first. Open **Connect** and complete the platform profile: a marketplace, where Stripe hosts the creators' sign-up and their Express dashboard, and Travel Maps is responsible for refunds and disputes.
-2. In Stripe, open **Developers, Webhooks** and add an endpoint with the address `https://mytravelmaps.app/api/stripe-webhook`. Listen to events on your own account, and turn on:
+1. In Stripe, in live mode, open **Developers, Webhooks** and add an endpoint with the address `https://mytravelmaps.app/api/stripe-webhook`. Listen to events on your own account, and turn on:
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded`
    - `charge.refunded`
    - `charge.dispute.closed`
-3. In Vercel, open the project's **Settings, Environment Variables** and add for Production, marked sensitive:
-   - `STRIPE_SECRET_KEY`: the secret key from Stripe's **Developers, API keys** (`sk_test_…` first)
-   - `STRIPE_WEBHOOK_SECRET`: the signing secret of the endpoint from step 2 (`whsec_…`)
-4. Redeploy, so the site picks them up.
-5. Put a paid map in your store, open its page, add `?test` to the address and buy it with the card `4242 4242 4242 4242`, any future date and any code. With a test key only the site's owner can buy, so visitors never see it.
-6. When that works, activate the Stripe account, do steps 1 to 4 again in live mode (new keys and a new endpoint), and sell.
+2. In Vercel, open the project's **Settings, Environment Variables** and add for Production, marked sensitive, `STRIPE_WEBHOOK_SECRET`: the signing secret of that endpoint (`whsec_…`).
+3. Get ready for real sales: move Vercel from Hobby to Pro (Hobby is for non-commercial sites), and put the business name, country, fees, refunds and taxes in the terms (`src/Legal.tsx`).
+4. Last, add `STRIPE_SECRET_KEY` in the same place: the live secret key from **Developers, API keys** (`sk_live_…`). Redeploy. **This opens buying to everyone.** The Stripe account must be activated first.
 
-Before the first real sale: move Vercel from Hobby to Pro (Hobby is for non-commercial sites), and put the business name, country, fees, refunds and taxes in the terms (`src/Legal.tsx`).
+That is enough to sell the site owner's own maps. The owner can't buy their own map with a live key, so the first purchase has to come from someone else.
+
+### Other creators
+
+Before other creators can be paid, open **Connect** in Stripe and complete the platform profile: a marketplace, where Stripe hosts the creators' sign-up and their Express dashboard, and Travel Maps is responsible for refunds and disputes. Until then "Set up with Stripe" tells them that getting paid isn't open yet, and their paid maps show "Buying isn't open yet". Their free maps work.
+
+### Trying it with pretend money
+
+Do the same steps in a Stripe sandbox, with its own endpoint and keys (`sk_test_…`). Then add `?test` to your map's address and buy it with the card `4242 4242 4242 4242`, any future date and any code. With a test key only the site's owner can buy.
 
 ## How it works
 
