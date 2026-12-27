@@ -31,9 +31,16 @@ update public.listings set title = 'Rome' where map_id = 'rome2';
 select t.ok((select slug from public.listings where map_id = 'rome2') = 'rome-2', 'the old name brings the old address back');
 select t.ok(public.find_map('eva','nothing') is null and public.find_map('nobody','rome') is null, 'an unknown address opens nothing');
 select t.ok(public.public_store('eva')#>>'{maps,0,slug}' is not null and public.public_map(public.find_map('eva','rome'))->>'slug' = 'rome', 'the pages know their address');
+set role authenticated; set request.uid = 'eeeeeeee-0000-0000-0000-000000000005';
+select t.ok(public.set_map_address('rome2', 'Rome: my FAVORITES!') = 'rome-my-favorites', 'the creator picks an address');
+select t.refused(q, why, 'an address can''t be: ' || why) from (values ('select public.set_map_address(''rome2'',''rome'')','address_taken'),('select public.set_map_address(''rome2'','' - '')','address_empty'),('select public.set_map_address(''nope'',''x'')','map_not_found')) v(q, why);
+set request.uid = 'ffffffff-0000-0000-0000-000000000006'; select t.refused('select public.set_map_address(''rome'',''mine'')', 'map_not_found', 'nobody changes someone else''s address');
+reset role; update public.listings set title = 'Roma' where map_id = 'rome2';
+select t.ok((select slug from public.listings where map_id = 'rome2') = 'rome-my-favorites' and public.find_map('eva','rome-2') = public.find_map('eva','rome-my-favorites'), 'a new name leaves it alone, and earlier addresses still work');
 delete from public.listings where map_id = 'rome2';
 create table t.r as select id from public.listings where map_id='rome'; grant select on t.r to authenticated, service_role;
 set role anon;
+select t.refused('select public.set_map_address(''rome'',''x'')', 'permission denied', 'a stranger can''t change an address');
 select t.refused(q, 'permission denied', 'a stranger can''t: ' || q) from unnest(array['select * from public.orders','select * from public.payouts','select public.my_got_maps()','select public.my_listings()','select public.my_sales()','select public.pay_order(''s'',''p'')']) q;
 
 set role service_role; set request.uid = '';

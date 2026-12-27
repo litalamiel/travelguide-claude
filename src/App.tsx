@@ -24,7 +24,7 @@ import { StorePage, StoreSetup } from './Store';
 import { MyMaps } from './MyMaps';
 import { SalesPage } from './Sales';
 import { mapPath, storeLink } from './route';
-import { finishBuying, getMap, gotId, loadGot, myListings, saveGot, setInStore, type MyListing } from './shop';
+import { finishBuying, getMap, gotId, loadGot, myListings, saveGot, setInStore, setMapAddress, type MyListing } from './shop';
 import { MapMenu, type MapMenuState } from './MapMenu';
 import { Menu, MenuContext, type MenuProps } from './Menu';
 import { BulkReview, CollectionImport, FindOnMap, batchFromHash, collectionFrom, teachBulk, toPlaces, useBulkReader, type BulkTarget, type ReelBatch } from './Bulk';
@@ -659,7 +659,8 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
               if ((maps.find((m) => m.id === id)?.places.length ?? 0) < 3) setStoreOpen('none'); else setSellOpen(true);
             }}
             onToggle={togglePublished} onNewMap={() => { setStoreOpen('none'); setMapMenu('new'); }}
-            onSee={() => setStoreOpen('page')} onSales={() => setStoreOpen('sales')} />
+            onSee={() => setStoreOpen('page')} onSales={() => setStoreOpen('sales')}
+            onAddress={async (id, end) => { const slug = await setMapAddress(id, end); setListings((ls) => ls.map((l) => (l.map === id ? { ...l, slug } : l))); }} />
         )}
         {storeOpen === 'sales' && <SalesPage maps={maps} />}
         {storeOpen === 'page' && (

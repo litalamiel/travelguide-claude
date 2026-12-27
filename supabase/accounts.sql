@@ -74,6 +74,7 @@ create table if not exists public.listings (
 -- The readable end of a map's address: mytravelmaps.app/<store>/<slug>. A map that gets a new name gets a new address,
 -- and every address it had before keeps opening it.
 alter table public.listings add column if not exists slug text;
+alter table public.listings add column if not exists own_slug boolean not null default false;
 create table if not exists public.listing_slugs (
   owner      uuid not null references auth.users(id) on delete cascade,
   slug       text not null,
@@ -294,6 +295,7 @@ create or replace function public.give_slug() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare base text := public.map_slug(new.title); s text; n int := 1;
 begin
+  if new.own_slug then return null; end if;
   if new.slug is not null and (new.slug = base or new.slug ~ ('^' || base || '-[0-9]+$')) then return null; end if;
   -- Two maps with the same name: the second becomes paris-2. A name this map had before gives its old address back.
   s := base;
@@ -307,6 +309,23 @@ begin
 end $$;
 create or replace trigger give_slug after insert or update of title on public.listings for each row execute function public.give_slug();
 update public.listings set title = title where slug is null;
+
+-- The creator writes the end of a map's address themselves. It then stays when the map gets a new name, and earlier addresses keep working.
+create or replace function public.set_map_address(p_map text, p_slug text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); l public.listings; s text := public.map_slug(coalesce(p_slug, ''));
+begin
+  if me is null then raise exception 'login_needed'; end if;
+  select * into l from public.listings where owner = me and map_id = p_map for update;
+  if not found then raise exception 'map_not_found'; end if;
+  -- Nothing readable was left of it.
+  if s = 'map' and lower(btrim(p_slug)) is distinct from 'map' then raise exception 'address_empty'; end if;
+  insert into public.listing_slugs (owner, slug, listing_id) values (me, s, l.id) on conflict do nothing;
+  if not exists (select 1 from public.listing_slugs x where x.owner = me and x.slug = s and x.listing_id = l.id) then raise exception 'address_taken'; end if;
+  if (select count(*) from public.listing_slugs x where x.listing_id = l.id) > 100 then raise exception 'too_many_addresses'; end if;
+  update public.listings set slug = s, own_slug = true where id = l.id;
+  return s;
+end $$;
 
 create or replace function public.find_map(p_handle text, p_slug text) returns uuid
 language sql stable security definer set search_path = '' as $$
@@ -385,9 +404,9 @@ create policy own on public.buyer_data for all to authenticated using (user_id =
 revoke execute on function public.current_terms(), public.has_access(uuid), public.agreed(), public.can_read_media(text), public.media_room(), public.accept_terms(text),
   public.save_map(text, text, jsonb, integer), public.delete_map(text), public.shared_place(jsonb), public.locked_place(jsonb, text), public.media_in(jsonb),
   public.publish_map(text, text), public.unpublish_map(text), public.claim_free_map(uuid), public.public_store(text), public.public_map(uuid),
-  public.hit_limit(text, text, integer, integer), public.has_buyers(uuid), public.map_slug(text), public.give_slug(), public.find_map(text, text) from public, anon, authenticated;
+  public.hit_limit(text, text, integer, integer), public.has_buyers(uuid), public.map_slug(text), public.give_slug(), public.find_map(text, text), public.set_map_address(text, text) from public, anon, authenticated;
 grant execute on function public.current_terms(), public.has_access(uuid), public.agreed(), public.can_read_media(text), public.media_room(), public.accept_terms(text),
-  public.save_map(text, text, jsonb, integer), public.delete_map(text), public.publish_map(text, text), public.unpublish_map(text), public.claim_free_map(uuid) to authenticated;
+  public.save_map(text, text, jsonb, integer), public.delete_map(text), public.publish_map(text, text), public.unpublish_map(text), public.claim_free_map(uuid), public.set_map_address(text, text) to authenticated;
 grant usage on schema public to authenticated, service_role;
 grant execute on function public.public_store(text), public.public_map(uuid), public.find_map(text, text), public.hit_limit(text, text, integer, integer), public.has_buyers(uuid) to service_role;
 

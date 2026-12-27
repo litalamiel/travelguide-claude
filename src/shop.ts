@@ -117,7 +117,15 @@ const WHY: Record<string, string> = {
   photos_not_uploaded: 'Your photos are still being saved. Try again in a moment.',
   videos_not_uploaded: 'Your story videos are still being saved. Keep this page open and try again in a minute.',
   terms_needed: 'Agree to the terms first.',
+  address_empty: 'Use a few letters or numbers.',
+  address_taken: 'Another map of yours uses this address. Try a different one.',
 };
+/** Changes the end of a map's address. The address comes back the way it was saved. */
+export async function setMapAddress(mapId: string, slug: string): Promise<string> {
+  const { data, error } = await (await cloud()).rpc('set_map_address', { p_map: mapId, p_slug: slug });
+  if (error) throw new Error(WHY[error.message] ?? 'The address wasn’t saved. Try again.');
+  return data;
+}
 /** Saves everything, then puts the map in the store, sends its changes to buyers, or takes it out. */
 export async function setInStore(mapId: string, on: boolean): Promise<void> {
   const s = await saveNow();
