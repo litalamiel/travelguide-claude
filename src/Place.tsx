@@ -3,7 +3,7 @@ import { CATEGORIES, KIDS, categoryById } from './categories';
 import { fileToDataUrl } from './photos';
 import type { CategoryId, PendingPlace, Place } from './types';
 import { langName, looksNonEnglish, translateToEnglish } from './reel';
-import { StoryPlayer } from './Stories';
+import { StoryPlayer, useClipUrls } from './Stories';
 import { newClipId, saveClip, videoThumb } from './clips';
 
 function Svg({ d, size = 18 }: { d: string; size?: number }) {
@@ -192,6 +192,32 @@ export function ConfirmPlace({ pending, onChange, onCancel, onAdd }: { pending: 
 }
 
 /** Creator maps: add story videos (saved from an Instagram highlight) straight to one place. */
+/** Creator maps: put a place's stories in the order they play (same ‹ › control as the highlight import). */
+function StoryOrder({ ids, onChange }: { ids: string[]; onChange: (ids: string[]) => void }) {
+  const urls = useClipUrls(ids);
+  const move = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= ids.length) return;
+    const n = [...ids]; [n[i], n[j]] = [n[j], n[i]]; onChange(n);
+  };
+  return (
+    <div className="storyorder">
+      <div className="field-label">Order of the stories</div>
+      <div className="hl__order">
+        {ids.map((id, j) => (
+          <div key={id} className="hl__ordered">
+            {urls[j] ? <video src={`${urls[j]}#t=0.3`} muted playsInline preload="metadata" aria-label={`Story ${j + 1}`} /> : <span className="storyorder__blank">{j + 1}</span>}
+            <span className="hl__arrows">
+              <button aria-label={`Move story ${j + 1} earlier`} onClick={() => move(j, -1)} disabled={j === 0}>‹</button>
+              <button aria-label={`Move story ${j + 1} later`} onClick={() => move(j, 1)} disabled={j === ids.length - 1}>›</button>
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function AddStories({ place, onUpdate }: { place: Place; onUpdate: (patch: Partial<Place>) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(0);
@@ -261,6 +287,7 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
           <span><strong>{creatorName}</strong><small>{place.stories?.length ? `${place.stories.length} ${place.stories.length === 1 ? 'story' : 'stories'}` : 'No stories yet'}</small></span>
         </div>
         {place.stories?.length ? <StoryPlayer ids={place.stories} label={place.name} /> : <Carousel photos={place.photos ?? []} alt={place.name} />}
+        {selling && (place.stories?.length ?? 0) > 1 && <StoryOrder ids={place.stories!} onChange={(stories) => onUpdate({ stories })} />}
         {selling && <AddStories place={place} onUpdate={onUpdate} />}
         {readOnly ? (place.note && <p className="detail__note">“{place.note}”</p>) : (
           <label className="field">Your note for travelers
@@ -306,6 +333,7 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
       )}
       {!!place.stories?.length && <StoryPlayer ids={place.stories} label={place.name} />}
       <Carousel photos={place.photos ?? []} alt={place.name} />
+      {selling && (place.stories?.length ?? 0) > 1 && <StoryOrder ids={place.stories!} onChange={(stories) => onUpdate({ stories })} />}
       {selling && <AddStories place={place} onUpdate={onUpdate} />}
       {place.reel && <CaptionBlock reel={place.reel} onSave={readOnly ? undefined : (patch) => onUpdate({ reel: { ...place.reel, ...patch } })} />}
       {place.source !== 'reel' && (place.mustSee || place.ifTime || place.kids) && <div className="card__tags"><FlagTags place={place} /></div>}
