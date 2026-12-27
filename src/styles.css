@@ -895,6 +895,14 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 .store__link > span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .store__link input { flex: 1; min-width: 90px; border: none; padding: 0 10px 0 1px; border-radius: 0; }
 .store__link:focus-within { outline: 3px solid #4C8DB8; outline-offset: 2px; } .store__link input:focus { outline: none; }
+.store__top > span { display: flex; gap: 12px; flex-wrap: wrap; }
+.sharecard ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.sharecard li { display: flex; align-items: center; gap: 16px; padding: 12px 0; }
+.sharecard li + li { border-top: 1px solid var(--line); }
+.sharecard li > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.sharecard a { color: inherit; opacity: .75; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.sharecard a:hover { text-decoration: underline; }
+.sharecard .btn { flex: none; }
 .page .store__maps { margin: 10px 0 22px; }
 .store__maps li { display: flex; gap: 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--line); }
 .store__thumb { width: 84px; height: 84px; border-radius: 12px; overflow: hidden; background: var(--soft); flex: none; }
@@ -964,7 +972,8 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
   .panel { padding: 24px; }
   .sale__bar > div { padding: 10px 20px; } .sale__bar .btn { height: 46px; padding: 0 20px; }
   .store__cols, .sale__hero, .sale__more { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .store__maps li { flex-wrap: wrap; } .store__maps li > .btn { order: 3; margin-left: 100px; } .store__thumb { width: 68px; height: 68px; } .store__maps li > .btn { margin-left: 84px; }
+  .store__maps li { flex-wrap: wrap; } .store__maps li > .btn { order: 3; margin-left: 100px; } .store__thumb { width: 68px; height: 68px; } .store__maps li > .btn { margin-left: 84px; } .store__maps li > .btn + .btn { margin-left: 0; } .store__maps li > .toggle { margin-left: auto; }
+  .store__top { flex-wrap: wrap; }
   .profile { flex-direction: column; align-items: flex-start; gap: 18px; padding: 26px 24px; } .profile .cavatar { width: 104px !important; height: 104px !important; }
   .page .store__h2 { margin: 34px 0 18px; font-size: 24px; }
   .mapgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; } .mapgrid__photo { border-radius: 18px; } .mapgrid__photo > span { left: 8px; bottom: 8px; gap: 5px; } .mapgrid__photo b { font-size: 12.5px; padding: 3px 8px; }

@@ -5,6 +5,12 @@ import { authUser, db, readBody } from './_lib/db.js';
 import { allow } from './_lib/limit.js';
 import { FEE_PERCENT, live, settle, site, stripe, stripeOn } from './_lib/stripe.js';
 
+const ABOUT = 'Travel Maps are interactive maps of places picked by travelers who have been there. You get the map in your account right after you pay.';
+/** What Stripe's page says about the map: the creator's own short text, then what a Travel Map is. */
+const describe = (text) => {
+  const own = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return own ? `${/[.!?…]$/.test(own) ? own : `${own}.`} ${ABOUT}` : ABOUT;
+};
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export default async function handler(req, res) {
@@ -45,7 +51,8 @@ export default async function handler(req, res) {
     const home = site(req);
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
-      line_items: [{ quantity: 1, price_data: { currency: info.currency, unit_amount: info.amount, product_data: { name: info.title.trim().slice(0, 200) || 'Travel map' } } }],
+      line_items: [{ quantity: 1, price_data: { currency: info.currency, unit_amount: info.amount, product_data: { name: info.title.trim().slice(0, 200) || 'Travel map', description: describe(info.description) } } }],
+      custom_text: { submit: { message: 'All purchases are final.' } },
       ...(user.email ? { customer_email: user.email } : {}),
       client_reference_id: user.id,
       metadata: { buyer: user.id, map: id },

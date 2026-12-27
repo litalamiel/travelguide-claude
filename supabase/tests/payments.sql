@@ -18,7 +18,21 @@ select public.publish_map('rome');
 select t.ok(public.my_listings()->0->>'changed' = 'false', 'publishing clears it');
 select t.refused(q, 'permission denied', 'a signed-in person can''t: ' || q) from unnest(array['select * from public.orders','select * from public.payouts','select public.pay_order(''s'',''p'')',
   'select public.open_order(''s'',gen_random_uuid(),auth.uid(),1,0,''eur'',true)','select public.set_payout(auth.uid(),true,''acct_1'',true)','select public.refund_order(''p'')','select public.checkout_info(gen_random_uuid(),auth.uid(),true)','select public.can_sell(gen_random_uuid(),true)']) q;
-reset role; create table t.r as select id from public.listings where map_id='rome'; grant select on t.r to authenticated, service_role;
+reset role;
+\echo == Readable addresses
+select t.ok(public.map_slug('Café & Bars!') = 'cafe-bars' and public.map_slug('Maya’s Paris') = 'mayas-paris' and public.map_slug('Salzburg זלצבורג') = 'salzburg', 'names become plain addresses');
+select t.ok(public.map_slug('זלצבורג עם ילדים 🏔️') = 'זלצבורג-עם-ילדים' and public.map_slug('東京 カフェ') = normalize('東京-カフェ', NFC) and public.map_slug('🏔️') = 'map', 'other scripts keep their letters');
+select t.ok((select slug from public.listings where map_id = 'rome') = 'rome' and public.find_map('EVA','Rome') = (select id from public.listings where map_id = 'rome'), 'a map opens by its store and name');
+insert into public.listings (owner,map_id,title,price,currency,public) values ('eeeeeeee-0000-0000-0000-000000000005','rome2','ROME',0,'EUR','{}');
+select t.ok((select slug from public.listings where map_id = 'rome2') = 'rome-2', 'a second map with the same name gets a number');
+update public.listings set title = 'Rome at night' where map_id = 'rome2';
+select t.ok((select slug from public.listings where map_id = 'rome2') = 'rome-at-night' and public.find_map('eva','rome-2') = public.find_map('eva','rome-at-night'), 'a new name gives a new address and the old one still works');
+update public.listings set title = 'Rome' where map_id = 'rome2';
+select t.ok((select slug from public.listings where map_id = 'rome2') = 'rome-2', 'the old name brings the old address back');
+select t.ok(public.find_map('eva','nothing') is null and public.find_map('nobody','rome') is null, 'an unknown address opens nothing');
+select t.ok(public.public_store('eva')#>>'{maps,0,slug}' is not null and public.public_map(public.find_map('eva','rome'))->>'slug' = 'rome', 'the pages know their address');
+delete from public.listings where map_id = 'rome2';
+create table t.r as select id from public.listings where map_id='rome'; grant select on t.r to authenticated, service_role;
 set role anon;
 select t.refused(q, 'permission denied', 'a stranger can''t: ' || q) from unnest(array['select * from public.orders','select * from public.payouts','select public.my_got_maps()','select public.my_listings()','select public.pay_order(''s'',''p'')']) q;
 

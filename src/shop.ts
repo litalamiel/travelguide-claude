@@ -1,5 +1,6 @@
 // The store side: public pages, buying, getting paid, and the maps a person got.
 import { agree, claimFreeMap, cloud, cloudOn, getSession, hasAgreed, mapText, publicUrl, publishMap, safeForeign, signedUrls, toRef, unpublishMap, uploadPhoto } from './cloud';
+import { mapPath } from './route';
 import { saveNow } from './sync';
 import { getAccount, setAccount, tickedTerms } from './session';
 import type { CreatorProfile, Listing, Place, SavedTrip, TripMap } from './types';
@@ -19,7 +20,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 }
 
 // ───────────── Pages anyone can open ─────────────
-interface StoreMap { id: string; title: string; price: number; currency: Listing['currency']; description?: string; cover?: string; discount?: Listing['discount']; placeCount: number }
+interface StoreMap { id: string; slug: string; title: string; price: number; currency: Listing['currency']; description?: string; cover?: string; discount?: Listing['discount']; placeCount: number }
 export interface PublicStore { handle: string; name: string; bio?: string; instagram?: string; avatar?: string; maps: StoreMap[] }
 interface PublicMap extends StoreMap {
   about?: string; inside?: string[]; storyCount?: number; counts?: Record<string, number>; canBuy: boolean;
@@ -32,13 +33,15 @@ const listing = (m: StoreMap, by: string): Listing => ({ published: true, creato
 export interface Totals { places: number; stories: number; counts: Record<string, number> }
 
 export const storeMap = (m: StoreMap, by: string): TripMap => ({ id: m.id, name: m.title, createdAt: '', places: [], listing: listing(m, by) });
-export async function loadPublicMap(id: string): Promise<{ map: TripMap; totals: Totals; profile: CreatorProfile; canBuy: boolean }> {
-  const m = await call<PublicMap>(`public?map=${id}`);
+/** A map by its id, or by its store and the name in its address. */
+export async function loadPublicMap(at: { map: string } | { store: string; name: string }): Promise<{ map: TripMap; path: string; totals: Totals; profile: CreatorProfile; canBuy: boolean }> {
+  const m = await call<PublicMap>('map' in at ? `public?map=${at.map}` : `public?store=${at.store}&map=${encodeURIComponent(at.name)}`);
   const open = safePublic(m.places ?? []).map((p) => ({ ...p, free: true }));
   // A locked place is only a rough spot. The rest of it never leaves the server.
   const locked = (m.locked ?? []).map((p): Place => ({ id: p.id, name: '', lat: p.lat, lng: p.lng, category: 'sights', source: 'search' }));
   return {
     map: { id: m.id, name: m.title, createdAt: '', creator: true, places: [...open, ...locked], listing: { ...listing(m, m.store.name), about: m.about, inside: m.inside } },
+    path: mapPath(m.store.handle, m.slug),
     totals: { places: m.placeCount, stories: m.storyCount ?? 0, counts: m.counts ?? {} },
     profile: { name: m.store.name, handle: m.store.handle, avatar: m.store.avatar },
     canBuy: m.canBuy,
@@ -87,7 +90,7 @@ export const loadPayouts = () => call<Payouts>('payouts');
 export async function openPayouts(body: { country?: string; dashboard?: boolean }) { window.location.assign((await call<{ url: string }>('payouts', { ...body, go: true })).url); }
 
 // ───────────── Publishing ─────────────
-export interface MyListing { id: string; map: string; live: boolean; version: number; changed: boolean }
+export interface MyListing { id: string; slug: string; map: string; live: boolean; version: number; changed: boolean }
 export async function myListings(): Promise<MyListing[]> {
   const { data, error } = await (await cloud()).rpc('my_listings');
   if (error) throw error;

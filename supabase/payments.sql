@@ -55,7 +55,7 @@ $$;
 -- Everything the server needs to open the payment page.
 create or replace function public.checkout_info(p_listing uuid, p_buyer uuid, p_live boolean) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('title', l.title, 'amount', public.price_now(l), 'currency', lower(l.currency),
+  select jsonb_build_object('title', l.title, 'description', coalesce(l.public->>'description', ''), 'amount', public.price_now(l), 'currency', lower(l.currency),
     'account', p.account, 'direct', coalesce(p.direct, false), 'ready', coalesce(p.ready or p.direct, false),
     'mine', l.owner = p_buyer,
     'has', exists (select 1 from public.map_access a where a.listing_id = l.id and a.user_id = p_buyer and a.revoked_at is null),
@@ -123,7 +123,7 @@ end $$;
 -- The creator's published maps, and whether the map changed since buyers last got it.
 create or replace function public.my_listings() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'map', l.map_id, 'live', l.live, 'version', l.version, 'changed', m.deleted_at is null and (
+  select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'slug', l.slug, 'map', l.map_id, 'live', l.live, 'version', l.version, 'changed', m.deleted_at is null and (
       c.doc is distinct from jsonb_build_object('name', m.name, 'places', (select jsonb_agg(public.shared_place(p) order by n) from jsonb_array_elements(m.doc->'places') with ordinality t(p, n)))
       or l.price is distinct from round((m.doc#>>'{listing,price}')::numeric, 2)
       or l.currency is distinct from coalesce(m.doc#>>'{listing,currency}', 'EUR')

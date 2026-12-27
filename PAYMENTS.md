@@ -31,7 +31,7 @@ Do the same steps in a Stripe sandbox, with its own endpoint and keys (`sk_test_
 - `api/checkout.js`: opens a payment. The price always comes from the published map in the database, never from the browser.
 - `api/stripe-webhook.js`: Stripe reports payments and refunds here. A full refund or a lost dispute closes the map for that buyer.
 - `api/payouts.js`: a creator's Stripe sign-up and sales page.
-- `src/Public.tsx`: a store (`/name`) and a map (`/map/id`) as visitors see them. `src/MyMaps.tsx`: made and bought maps. `src/GettingPaid.tsx`: the card in My store.
+- `src/Public.tsx`: a store (`/name`) and a map (`/name/map-name`) as visitors see them. A map that gets a new name gets a new address, and its old ones, `/map/id` too, keep working (`map_slug` and `give_slug` in `supabase/accounts.sql`). `src/MyMaps.tsx`: made and bought maps. `src/GettingPaid.tsx`: the card in My store.
 
 The site owner's own sales stay in the Travel Maps Stripe account, with no fee and no transfer. That is the `direct` flag in the `payouts` table.
 

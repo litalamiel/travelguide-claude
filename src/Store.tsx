@@ -3,11 +3,11 @@ import { Avatar, finalPrice } from './Creator';
 import { formatPrice } from './Maps';
 import { fileToDataUrl } from './photos';
 import { PageMenu } from './Menu';
-import { HOME, storeLink } from './route';
+import { HOME } from './route';
+import { ShareButton, ShareCard } from './Share';
 import { GettingPaid } from './GettingPaid';
 import type { CreatorProfile, TripMap } from './types';
 
-const LINK = 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1';
 const INSTAGRAM = 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM17.5 6.5v.01';
 function Svg({ d, size = 18 }: { d: string; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
@@ -35,22 +35,21 @@ export function Page({ label, bar, foot, children }: { label: string; bar?: Reac
 }
 
 /** The creator fills in who they are and picks which maps show in the store. Saved as they type. */
-export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMap, onSee, busy, error, open }: {
+export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMap, onSee, busy, error, link, mapLinks = {} }: {
   /** The map on its way in or out of the store, and what went wrong. */
   busy?: string; error?: string;
-  /** The store's link works: something is in it. */
-  open?: boolean;
+  /** The addresses that work now: the store's, once something is in it, and each map's by its id. */
+  link?: string; mapLinks?: Record<string, string>;
   store: CreatorProfile; maps: TripMap[]; onChange: (s: CreatorProfile) => void;
   onEditMap: (id: string) => void; onToggle: (id: string, on: boolean) => void; onNewMap: () => void; onSee: () => void;
 }) {
   const file = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState('');
   const set = (patch: Partial<CreatorProfile>) => onChange({ ...store, ...patch });
-  const link = open && store.handle ? storeLink(store.handle) : undefined;
   const badInstagram = !!store.instagram?.trim() && !instagramUrl(store.instagram);
   return (
     <Page label="Your store">
-      <div className="store__top"><h1>Your store</h1><button className="btn btn--primary" onClick={onSee}>See my store</button></div>
+      <div className="store__top"><h1>Your store</h1><span>{link && <ShareButton link={link} title={store.name} label="Share my store" />}<button className="btn btn--primary" onClick={onSee}>See my store</button></span></div>
       <div className="store__cols">
         <section className="panel">
           <div className="store__photo">
@@ -77,6 +76,7 @@ export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMa
           {badInstagram && <p className="warn small">Use your Instagram name or profile link.</p>}
         </section>
         <div className="store__right">
+        {link && <ShareCard store={link} maps={maps.filter((m) => mapLinks[m.id]).map((m) => ({ name: m.name, link: mapLinks[m.id] }))} />}
         <GettingPaid />
         <section className="panel">
           <h2>Maps in your store</h2>
@@ -90,6 +90,7 @@ export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMa
                 <li key={m.id}>
                   <span className="store__thumb">{cover && <img src={cover} alt="" />}</span>
                   <span className="store__name"><strong dir="auto">{m.name || 'Untitled map'}</strong><small>{count(m.places.length)} · {m.places.length < 3 ? 'Add at least 3' : m.listing ? formatPrice(finalPrice(m.listing)) : 'No price yet'}</small></span>
+                  {mapLinks[m.id] && <ShareButton className="store__share" link={mapLinks[m.id]} title={m.name} />}
                   <button className="btn" onClick={() => onEditMap(m.id)}>{m.places.length < 3 ? 'Add places' : m.listing ? 'Edit' : 'Set price'}</button>
                   <button className={'toggle' + (on ? ' toggle--on' : '')} role="switch" aria-checked={on} aria-label={`Show ${m.name} in your store`} disabled={!ready || !!busy} aria-busy={busy === m.id || undefined} onClick={() => onToggle(m.id, !on)}><span /></button>
                 </li>
@@ -114,12 +115,6 @@ export function StorePage({ store, maps, onOpen, onEdit, link, counts, bar }: {
   /** Visitors: how many places each map has, since its places aren't sent. */
   counts?: Record<string, number>; bar?: ReactNode;
 }) {
-  const [copied, setCopied] = useState(false);
-  const share = async () => {
-    if (!link) return;
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: store.name, url: link }).catch(() => {}); return; }
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { window.prompt('Copy this link', link); }
-  };
   const shown = maps.filter((m) => m.listing?.published);
   const ig = instagramUrl(store.instagram);
   const name = store.name.trim() || 'Your name';
@@ -132,7 +127,7 @@ export function StorePage({ store, maps, onOpen, onEdit, link, counts, bar }: {
           {store.bio && <p dir="auto">{store.bio}</p>}
           {ig && <a className="btn" href={ig} target="_blank" rel="noreferrer"><Svg d={INSTAGRAM} /> Instagram</a>}
         </div>
-        <button className="btn profile__share" disabled={!link} title={link ? undefined : 'Your link works once you turn on a map'} onClick={share}><Svg d={LINK} /> <span aria-live="polite">{copied ? 'Link copied' : 'Share'}</span></button>
+        <ShareButton className="profile__share" link={link} title={name} off="Your link works once you turn on a map" />
       </section>
       <h2 className="store__h2">{store.name.trim() ? `${name}’s maps` : 'Maps'}</h2>
       {shown.length ? (

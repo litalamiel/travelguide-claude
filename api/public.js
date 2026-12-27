@@ -1,6 +1,7 @@
 // What anyone may see without logging in.
 //   GET /api/public?store=<handle>   -> the creator's profile and every map in their store
 //   GET /api/public?map=<listing id> -> one map's page: open places in full, locked places only as rough spots
+//   GET /api/public?store=<handle>&map=<name in its address> -> the same page
 // Locked names, notes, photos and exact spots are never sent. See publish_map in supabase/accounts.sql.
 // Vercel keeps each answer for a minute, so a busy page doesn't reach the database for every visitor.
 import { db, dbUrl } from './_lib/db.js';
@@ -16,10 +17,12 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'GET only' });
   if (!db.enabled) return res.status(404).json({ error: 'Stores aren’t open yet.' });
   const q = new URL(req.url, 'http://x').searchParams;
-  const store = (q.get('store') || '').toLowerCase(), map = (q.get('map') || '').toLowerCase();
-  if (!HANDLE.test(store) && !UUID.test(map)) return res.status(400).json({ error: 'This link isn’t complete.' });
+  const by = (q.get('store') || '').toLowerCase(), name = (q.get('map') || '').toLowerCase();
+  if (by ? !HANDLE.test(by) || name.length > 80 : !UUID.test(name)) return res.status(400).json({ error: 'This link isn’t complete.' });
   try {
-    const out = store ? await db.rpc('public_store', { p_handle: store }) : await db.rpc('public_map', { p_listing: map });
+    const map = by && name ? await db.rpc('find_map', { p_handle: by, p_slug: name }) : name;
+    const store = by && !name ? by : '';
+    const out = store ? await db.rpc('public_store', { p_handle: store }) : map && await db.rpc('public_map', { p_listing: map });
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
     if (!out) return res.status(404).json({ error: store ? 'There’s no store at this address.' : 'This map isn’t in the store any more.' });
     // Whether the Buy button works: the creator can be paid, and it's real money.
