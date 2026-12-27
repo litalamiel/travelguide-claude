@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { KIDS, categoryById } from './categories';
 import type { Place } from './types';
 
@@ -11,10 +11,11 @@ const mapsUrl = (p: Place) => `https://www.google.com/maps/dir/?api=1&destinatio
 const bookUrl = (p: Place) => `https://www.google.com/search?q=${encodeURIComponent(`${p.name} ${p.address ?? ''} book`.trim())}`;
 const canBook = (p: Place) => p.category === 'stay' || p.category === 'experiences';
 
+const stop = (e: MouseEvent) => e.stopPropagation();
+
 /** Card A: photo, bold name, pill tags, note or reel caption, and buttons. */
 function PlaceCard({ p, on, onSelect, onBucket }: { p: Place; on: boolean; onSelect: () => void; onBucket?: () => void }) {
   const c = categoryById(p.category);
-  const stop = (e: React.MouseEvent) => e.stopPropagation();
   return (
     <li>
       <div role="button" tabIndex={0} data-id={p.id} className={'pcard' + (on ? ' pcard--on' : '')} onClick={onSelect}
@@ -45,9 +46,36 @@ function PlaceCard({ p, on, onSelect, onBucket }: { p: Place; on: boolean; onSel
   );
 }
 
+/** The map's name with a pencil to change it, and how many places it has. */
+function MapTitle({ title, count, onRename }: { title: string; count: string; onRename?: (name: string) => void }) {
+  const [name, setName] = useState<string>();
+  const pencil = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  const editing = name !== undefined;
+  // Keyboard users land back on the pencil after saving or leaving.
+  useEffect(() => { if (wasEditing.current && !editing) pencil.current?.focus(); wasEditing.current = editing; }, [editing]);
+  if (editing && onRename) {
+    const next = name.trim();
+    return (
+      <form className="plist__edit" onClick={stop} onSubmit={(e) => { e.preventDefault(); if (!next) return; if (next !== title) onRename(next); setName(undefined); }}>
+        <input className="input" dir="auto" aria-label="Map name" value={name} maxLength={60} autoFocus onFocus={(e) => e.target.select()}
+          onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setName(undefined); } }} />
+        <button className="btn btn--primary" type="submit" disabled={!next}>Save</button>
+      </form>
+    );
+  }
+  return (
+    <span className="plist__count">
+      <strong>{title || 'New map'}</strong>
+      {onRename && <button ref={pencil} type="button" className="plist__pencil" aria-label="Edit map name" title="Edit map name" onClick={(e) => { stop(e); setName(title); }}><Svg d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" size={17} w={2} /></button>}
+      <span>{count}</span>
+    </span>
+  );
+}
+
 /** Option A: places list beside the map on desktop; a sheet under the map on phones. */
-export default function PlaceList({ title, places, selectedId, onSelect, listRef, header, lockedCount = 0, onLocked, onBucket }: {
-  title: string; places: Place[]; selectedId?: string; onSelect: (id: string) => void; listRef: RefObject<HTMLDivElement>;
+export default function PlaceList({ mapId, title, onRename, places, selectedId, onSelect, listRef, header, lockedCount = 0, onLocked, onBucket }: {
+  mapId?: string; title: string; onRename?: (name: string) => void; places: Place[]; selectedId?: string; onSelect: (id: string) => void; listRef: RefObject<HTMLDivElement>;
   /** Creator view: the Studio card above the places. */
   header?: ReactNode;
   /** Buyer's preview: how many places are locked (shown as one row under the free ones). */
@@ -56,13 +84,14 @@ export default function PlaceList({ title, places, selectedId, onSelect, listRef
   onBucket?: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const total = places.length + lockedCount;
   return (
     <aside className={'plist' + (expanded ? ' plist--open' : '')} aria-label="Places" ref={listRef}>
-      <button className="plist__handle" onClick={() => setExpanded((x) => !x)} aria-expanded={expanded}>
+      <div className="plist__handle" onClick={() => setExpanded((x) => !x)}>
         <span className="plist__grab" aria-hidden="true" />
-        <span className="plist__count"><strong>{title}</strong> {places.length + lockedCount} {places.length + lockedCount === 1 ? 'place' : 'places'}{lockedCount ? ` · ${lockedCount} locked` : ''}</span>
-        <span className="plist__more">{expanded ? 'Show map' : 'Show list'}</span>
-      </button>
+        <MapTitle key={mapId} title={title} onRename={onRename} count={`${total} ${total === 1 ? 'place' : 'places'}${lockedCount ? ` · ${lockedCount} locked` : ''}`} />
+        <button type="button" className="plist__more" aria-expanded={expanded} onClick={(e) => { stop(e); setExpanded((x) => !x); }}>{expanded ? 'Show map' : 'Show list'}</button>
+      </div>
       {header}
       <ul className="plist__ul">
         {places.map((p) => <PlaceCard key={p.id} p={p} on={p.id === selectedId} onSelect={() => { onSelect(p.id); setExpanded(false); }} onBucket={onBucket && (() => onBucket(p.id))} />)}

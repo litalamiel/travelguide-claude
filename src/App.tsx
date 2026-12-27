@@ -561,7 +561,7 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
         )}
 
         {!plan && !pending && !batch && !hlOpen && (visible.length > 0 || creator) && (
-          <PlaceList title={current.name} places={buyerView ? visible.filter((p) => free.has(p.id)) : visible} selectedId={selectedId} onSelect={select} listRef={cardsRef}
+          <PlaceList mapId={current.id} title={current.name} onRename={buyerView || current.got ? undefined : (name) => renameMap(current.id, name)} places={buyerView ? visible.filter((p) => free.has(p.id)) : visible} selectedId={selectedId} onSelect={select} listRef={cardsRef}
             onBucket={buyerView || creator ? undefined : (id) => setPlaces((ps) => ps.map((p) => (p.id === id ? { ...p, bucket: !p.bucket } : p)))}
             lockedCount={buyerView ? visible.filter((p) => !free.has(p.id)).length : 0} onLocked={() => { setSelectedId(undefined); setLockedOpen(true); }}
             header={creator && !buyerView ? (
