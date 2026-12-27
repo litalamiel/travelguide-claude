@@ -1,11 +1,11 @@
 import { TERMS_VERSION } from './cloud';
 
-/** Fill these in before accounts are switched on. Parts that need them are left out until then. */
-const BUSINESS = { name: '', country: '', contact: '' };
+/** Who runs the site. Add the business name and country once they're settled; until then only the contact shows. */
+const BUSINESS = { name: '', country: '', contact: 'litalamiel@gmail.com' };
 const date = new Date(`${TERMS_VERSION}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 const TERMS: [string, string][] = [
-  ...(BUSINESS.name ? [['Who we are', `Travel Maps is run by ${BUSINESS.name}, ${BUSINESS.country}. Write to us at ${BUSINESS.contact}.`] as [string, string]] : []),
+  ['Who we are', `This is Travel Maps${BUSINESS.name && `, run by ${BUSINESS.name}, ${BUSINESS.country}`}. Write to us at ${BUSINESS.contact}.`],
   ['Your account', 'You need to be 16 or older. Keep your Google or Facebook login safe, because whoever has it can open your account.'],
   ['Your maps are yours', 'You keep the rights to what you make. You let us store it and show it to the people you share or sell it to, so the app can work.'],
   ['What you may add', 'Add only photos, videos and text that you may use. Nothing illegal, hateful or made to mislead. We can take down content that breaks this, and close accounts that keep doing it.'],
@@ -22,7 +22,7 @@ const PRIVACY: [string, string][] = [
   ['Who can see it', 'Only you see your maps, unless you put one in your store. A store shows your name, photo, short text, Instagram link and published maps to everyone. Your email is never shown. Creators don’t see the notes buyers add.'],
   ['Where it is', 'In Europe, with Supabase, which runs our database. Vercel runs the website. When you import a reel, its text and pictures go to Anthropic to find the place, and its text to a translation service. Searches go to the map services.'],
   ['How long', 'As long as you have an account. We keep a map you delete, so it can be brought back. Deleting your account deletes all your maps, photos and videos for good.'],
-  ['Your choices', `You can download your data or delete your account on the Account page.${BUSINESS.contact ? ` For anything else, write to ${BUSINESS.contact}.` : ''} You can also complain to the data protection office in your country.`],
+  ['Your choices', `You can download your data or delete your account on the Account page. For anything else, write to ${BUSINESS.contact}. You can also complain to the data protection office in your country.`],
   ['In your browser', 'We keep your login and a copy of your maps in your browser so the site works. We don’t sell your data, show ads or track you.'],
 ];
 
