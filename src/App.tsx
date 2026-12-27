@@ -23,7 +23,7 @@ import { STORE_HASH, hasStore, loadMode, loadStore, markStoreOpened, saveMode, s
 import { StorePage, StoreSetup } from './Store';
 import { MyMaps } from './MyMaps';
 import { storeLink } from './route';
-import { finishBuying, gotId, loadGot, myListings, saveGot, setInStore, type MyListing } from './shop';
+import { finishBuying, getMap, gotId, loadGot, myListings, saveGot, setInStore, type MyListing } from './shop';
 import { MapMenu, type MapMenuState } from './MapMenu';
 import { Menu, MenuContext, type MenuProps } from './Menu';
 import { BulkReview, CollectionImport, FindOnMap, batchFromHash, collectionFrom, teachBulk, toPlaces, useBulkReader, type BulkTarget, type ReelBatch } from './Bulk';
@@ -72,7 +72,7 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
   const [landingOpen, setLandingOpen] = useState(false);
   // The creator's store: who they are, plus the page people see.
   const [store, setStore] = useState(() => loadStore(maps));
-  const [storeOpen, setStoreOpen] = useState<'none' | 'setup' | 'page'>(openStore ? 'setup' : 'none');
+  const [storeOpen, setStoreOpen] = useState<'none' | 'setup' | 'page'>(openStore || (window.location.hash === STORE_HASH && mode === 'creator') ? 'setup' : 'none');
   // The buyer's view of a map for sale: free places open, the rest are lock pins.
   const [buyerView, setBuyerView] = useState(false);
   const [lockedOpen, setLockedOpen] = useState(false);
@@ -184,25 +184,44 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
     setStoreBusy(undefined);
   };
   const changed = !!listings.find((l) => l.map === current.id && l.live && l.changed);
-  // The store and map pages are a step in the browser's history: back closes them, forward opens the store again.
-  const pageOpen = storeOpen !== 'none' || landingOpen;
+  // ── The address of the store and map pages ──
+  // It's the public one, so copying it from the browser shares this store or this map. #store after it opens the creator's own editing page.
+  const live = listings.find((l) => l.map === current.id && l.live)?.id;
+  const [handle, setHandle] = useState<string>();
+  // Only once it's saved: a name still being typed, or one that's taken, isn't theirs.
+  useEffect(() => { if (sync.is === 'saved') setHandle(listings.some((l) => l.live) ? store.handle : undefined); }, [sync, listings]);
+  const page = landingOpen ? 'map' : storeOpen;
+  const pageUrl = page === 'map' && live ? `/map/${live}` : page === 'page' && handle ? `/${handle}` : (handle && page === 'setup' ? `/${handle}` : import.meta.env.BASE_URL) + STORE_HASH;
+  const leaving = useRef(false);
+  // These pages are one step in the browser's history: back closes them, forward opens them again.
   useEffect(() => {
-    const here = window.location.pathname + window.location.search;
-    if (pageOpen) {
-      if (window.location.hash !== STORE_HASH) history.pushState({ page: true }, '', here + STORE_HASH);
-    } else if (window.location.hash === STORE_HASH) {
-      // Closed with a button. Step back only over a step we added ourselves.
-      if (history.state?.page) history.back(); else history.replaceState(null, '', here);
-    }
-  }, [pageOpen]);
+    const step = history.state as { page?: string; first?: boolean } | null;
+    if (page !== 'none') {
+      if (step?.page || window.location.hash === STORE_HASH) history.replaceState({ page, map: current.id, first: step?.page ? step.first : true }, '', pageUrl);
+      else history.pushState({ page, map: current.id }, '', pageUrl);
+    } else if (step?.page && !step.first) { if (!leaving.current) { leaving.current = true; history.back(); } } // Closed with a button. Step back only over a step we added ourselves.
+    else if (step?.page || window.location.hash === STORE_HASH) history.replaceState(null, '', import.meta.env.BASE_URL);
+  }, [page, pageUrl, current.id]);
   useEffect(() => {
     const go = () => {
-      if (window.location.hash === STORE_HASH) { if (loadMode() === 'creator') setStoreOpen((o) => (o === 'none' ? 'setup' : o)); }
-      else { setStoreOpen('none'); setLandingOpen(false); }
+      leaving.current = false;
+      const to = history.state as { page?: 'map' | 'page' | 'setup'; map?: string } | null;
+      if (!to?.page && window.location.hash !== STORE_HASH) { setStoreOpen('none'); setLandingOpen(false); return; }
+      if (loadMode() !== 'creator') return;
+      if (to?.page === 'map') { if (to.map) setMapId(to.map); setLandingOpen(true); } else { const open = to?.page ?? 'setup'; setLandingOpen(false); setStoreOpen(open); }
     };
-    window.addEventListener('hashchange', go);
-    return () => window.removeEventListener('hashchange', go);
+    window.addEventListener('popstate', go);
+    return () => window.removeEventListener('popstate', go);
   }, []);
+  // Creators can press Buy on their own map too, and see the payment page buyers see.
+  const [buying, setBuying] = useState(false);
+  const [buyNote, setBuyNote] = useState('');
+  useEffect(() => setBuyNote(''), [current.id, landingOpen]);
+  const tryBuying = async () => {
+    setBuying(true); setBuyNote('');
+    try { await getMap(live!, false); } catch (e) { setBuyNote((e as Error).message); }
+    setBuying(false);
+  };
   useEffect(() => { if (!saveStore(store)) setStorageWarning(true); }, [store]);
   // Saves to the account too, once accounts are switched on and someone is signed in.
   useSync(maps, setMaps, store, setStore);
@@ -425,7 +444,7 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
     : visible;
 
   const menu: MenuProps = {
-    active: myMapsOpen ? 'map' : pageOpen || (!creator && (tripsOpen || !!plan)) ? 'mine' : 'map',
+    active: myMapsOpen ? 'map' : page !== 'none' || (!creator && (tripsOpen || !!plan)) ? 'mine' : 'map',
     creator,
     onMap: () => { setStoreOpen('none'); setLandingOpen(false); setTripsOpen(false); setMyMapsOpen(!creator); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setPanel('none'); },
     onMine: () => { if (creator) { setLandingOpen(false); setStoreOpen('setup'); } else { setPanel('none'); setMyMapsOpen(false); setTripsOpen(true); } },
@@ -643,6 +662,8 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
           <LandingPage map={current} profile={{ ...store, name: creatorName }}
             onPreview={() => { setLandingOpen(false); setStoreOpen('none'); setBuyerView(true); setSelectedId(undefined); setPending(undefined); fitAll(); }}
             onEdit={creator ? () => { setLandingOpen(false); setSellOpen(true); } : undefined}
+            onGet={live && current.listing.price > 0 ? tryBuying : undefined} busy={buying}
+            note={buyNote || (!cloudOn ? undefined : !live ? 'Turn this map on in My store so people can get it.' : current.listing.price > 0 ? undefined : 'This works for visitors. The map is already yours.')}
             onClose={() => setLandingOpen(false)} />
         )}
 

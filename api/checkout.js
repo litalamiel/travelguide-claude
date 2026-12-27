@@ -33,7 +33,6 @@ export default async function handler(req, res) {
     if (!info.agreed) return res.status(403).json({ error: 'Agree to the terms first.', terms: true });
     // Pretend money must not open real maps for visitors.
     if (!live && !(await db.rpc('get_payout', { p_user: user.id, p_live: false }))?.direct) return res.status(403).json({ error: 'Buying isn’t open yet.' });
-    if (info.mine && live) return res.status(409).json({ error: 'This is your own map.' });
     if (!info.ready || !(info.amount > 0)) return res.status(409).json({ error: 'Buying isn’t open yet.' });
 
     // Payment pages left open in other tabs are closed, so nobody pays twice.

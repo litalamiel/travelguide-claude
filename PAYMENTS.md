@@ -15,7 +15,7 @@ Keep the keys out of chats and out of this repository. They go only into Vercel.
 3. Get ready for real sales: move Vercel from Hobby to Pro (Hobby is for non-commercial sites), and put the business name, country, fees, refunds and taxes in the terms (`src/Legal.tsx`).
 4. Last, add `STRIPE_SECRET_KEY` in the same place: the live secret key from **Developers, API keys** (`sk_live_…`). Redeploy. **This opens buying to everyone.** The Stripe account must be activated first.
 
-That is enough to sell the site owner's own maps. The owner can't buy their own map with a live key, so the first purchase has to come from someone else.
+That is enough to sell the site owner's own maps. Creators can press Buy on their own map to see the payment page. Don't pay there: Stripe doesn't allow testing with real cards, so the first purchase should come from a real buyer.
 
 ### Other creators
 

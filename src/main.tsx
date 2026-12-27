@@ -6,14 +6,17 @@ import Landing, { type Entry } from './Landing';
 import AccountWindows from './Account';
 import { comesSignedIn, useAccount, watchAccount } from './session';
 import { publicRoute } from './route';
-import { STORE_HASH, hasStore, loadMode, markStoreOpened, saveMode } from './account';
+import { STORE_HASH, hasStore, loadMode, loadStore, markStoreOpened, saveMode } from './account';
 import { hasSavedMaps, loadMaps, newMap, saveMaps } from './storage';
 
 // The map app is loaded only when it's needed, so the landing page opens fast.
 const App = lazy(() => import('./App'));
 // A creator's store or map, opened from a link by anyone.
 const Public = lazy(() => import('./Public'));
-const route = publicRoute(window.location.pathname);
+const asked = publicRoute(window.location.pathname);
+// The creator's own store address with #store after it opens their editing page. Everyone else sees the store.
+const mine = !!asked && 'store' in asked && window.location.hash === STORE_HASH && loadMode() === 'creator' && loadStore([]).handle === asked.store;
+const route = mine ? undefined : asked;
 
 /** New visitors see the landing page. Saved work or reels sent by the bookmark open the app; #welcome always shows the page. */
 function startsOnLanding() {
@@ -41,14 +44,19 @@ function Root() {
     // "Travel Maps" links to #welcome. The browser's back button leaves it again.
     const go = () => {
       const { hash } = window.location;
-      if (hash === '#welcome') { setLanding(true); return; }
+      if (hash === '#welcome') {
+        // From a store or map page the address still has its name in it.
+        if (publicRoute(window.location.pathname)) history.replaceState(history.state, '', import.meta.env.BASE_URL + hash);
+        setLanding(true); return;
+      }
       if (hash && hash !== STORE_HASH && !hash.startsWith('#reels=')) return; // a link within the landing page
       const show = startsOnLanding();
       setLanding(show);
       if (!show) setApp((a) => ({ ...a, opened: true }));
     };
-    window.addEventListener('hashchange', go);
-    return () => window.removeEventListener('hashchange', go);
+    // popstate too: hashchange stays quiet when more than the part after # changes, as with the store's address.
+    window.addEventListener('hashchange', go); window.addEventListener('popstate', go);
+    return () => { window.removeEventListener('hashchange', go); window.removeEventListener('popstate', go); };
   }, []);
   const enter = (how: Entry) => {
     // Maps already saved in this browser are always kept.
@@ -83,6 +91,13 @@ function Root() {
 
 function PublicRoot() {
   useEffect(() => { watchAccount(); }, []);
+  // Back to a step the app made before this page was reloaded: load what belongs there.
+  useEffect(() => {
+    const back = () => { if (window.location.pathname.toLowerCase() !== path) window.location.reload(); };
+    const path = window.location.pathname.toLowerCase();
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, []);
   return <><Suspense fallback={null}><Public route={route!} /></Suspense><AccountWindows /></>;
 }
 

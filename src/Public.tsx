@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { AccountButton } from './Account';
+import { markStoreOpened, saveMode } from './account';
 import { LandingPage, LockedSheet, freeIds } from './Creator';
 import MapView from './MapView';
 import { PlaceDetail } from './Place';
@@ -12,7 +13,7 @@ import { storeLink, type PublicRoute } from './route';
 import { useAccount } from './session';
 import { forgetWanted, getMap, loadPublicMap, loadPublicStore, storeMap, wanted, type PublicStore } from './shop';
 
-const account = <AccountButton storeOwner={false} onStore={() => window.location.assign('/#store')} />;
+const account = <AccountButton storeOwner={false} onStore={() => { markStoreOpened(); saveMode('creator'); window.location.assign('/#store'); }} />;
 const nothing = () => {};
 
 function Wait({ error }: { error?: string }) {
