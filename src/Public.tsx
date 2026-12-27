@@ -16,7 +16,7 @@ const account = <AccountButton storeOwner={false} onStore={() => window.location
 const nothing = () => {};
 
 function Wait({ error }: { error?: string }) {
-  return <Page label="Travel Maps" bar={account}>{error ? <><h1>{error}</h1><p><a className="btn btn--primary" href="/">Go to Travel Maps</a></p></> : <p className="muted" role="status">Loading…</p>}</Page>;
+  return <Page label="Travel Maps" bar={account}>{error ? <><h1>{error}</h1><p style={{ marginTop: 20 }}><a className="btn btn--primary" href="/">Go to Travel Maps</a></p></> : <p className="muted" role="status">Loading…</p>}</Page>;
 }
 
 /** mytravelmaps.app/<store> */
