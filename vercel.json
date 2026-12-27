@@ -8,6 +8,10 @@
     {
       "source": "/:store([a-zA-Z0-9][a-zA-Z0-9-]{1,29})",
       "destination": "/index.html"
+    },
+    {
+      "source": "/:store((?!api/|assets/)[a-zA-Z0-9][a-zA-Z0-9-]{1,29})/:map",
+      "destination": "/index.html"
     }
   ],
   "headers": [

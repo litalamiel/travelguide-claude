@@ -22,7 +22,7 @@ import HighlightImport from './Highlight';
 import { STORE_HASH, hasStore, loadMode, loadStore, markStoreOpened, saveMode, saveStore } from './account';
 import { StorePage, StoreSetup } from './Store';
 import { MyMaps } from './MyMaps';
-import { storeLink } from './route';
+import { mapPath, storeLink } from './route';
 import { finishBuying, getMap, gotId, loadGot, myListings, saveGot, setInStore, type MyListing } from './shop';
 import { MapMenu, type MapMenuState } from './MapMenu';
 import { Menu, MenuContext, type MenuProps } from './Menu';
@@ -186,12 +186,13 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
   const changed = !!listings.find((l) => l.map === current.id && l.live && l.changed);
   // ── The address of the store and map pages ──
   // It's the public one, so copying it from the browser shares this store or this map. #store after it opens the creator's own editing page.
-  const live = listings.find((l) => l.map === current.id && l.live)?.id;
+  const live = listings.find((l) => l.map === current.id && l.live);
   const [handle, setHandle] = useState<string>();
   // Only once it's saved: a name still being typed, or one that's taken, isn't theirs.
   useEffect(() => { if (sync.is === 'saved') setHandle(listings.some((l) => l.live) ? store.handle : undefined); }, [sync, listings]);
+  const links: Record<string, string> = handle ? Object.fromEntries(listings.filter((l) => l.live).map((l) => [l.map, window.location.origin + mapPath(handle, l.slug)])) : {};
   const page = landingOpen ? 'map' : storeOpen;
-  const pageUrl = page === 'map' && live ? `/map/${live}` : page === 'page' && handle ? `/${handle}` : (handle && page === 'setup' ? `/${handle}` : import.meta.env.BASE_URL) + STORE_HASH;
+  const pageUrl = page === 'map' && live && handle ? mapPath(handle, live.slug) : page === 'page' && handle ? `/${handle}` : (handle && page === 'setup' ? `/${handle}` : import.meta.env.BASE_URL) + STORE_HASH;
   const leaving = useRef(false);
   // These pages are one step in the browser's history: back closes them, forward opens them again.
   useEffect(() => {
@@ -219,7 +220,7 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
   useEffect(() => setBuyNote(''), [current.id, landingOpen]);
   const tryBuying = async () => {
     setBuying(true); setBuyNote('');
-    try { await getMap(live!, false); } catch (e) { setBuyNote((e as Error).message); }
+    try { await getMap(live!.id, false); } catch (e) { setBuyNote((e as Error).message); }
     setBuying(false);
   };
   useEffect(() => { if (!saveStore(store)) setStorageWarning(true); }, [store]);
@@ -636,7 +637,7 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
         {myMapsOpen && !creator && <MyMaps maps={modeMaps} got={got} note={gotNote} onOpen={(id) => { setMyMapsOpen(false); switchMap(id); }} bar={<AccountButton storeOwner={storeOwner} onStore={openStoreSetup} />} />}
         {!myMapsOpen && gotNote && <div className="toast" role="status">{gotNote}</div>}
         {storeOpen === 'setup' && (
-          <StoreSetup store={store} maps={modeMaps} onChange={setStore} busy={storeBusy} error={storeError} open={listings.some((l) => l.live)}
+          <StoreSetup store={store} maps={modeMaps} onChange={setStore} busy={storeBusy} error={storeError} link={handle && storeLink(handle)} mapLinks={links}
             onEditMap={(id) => {
               switchMap(id);
               if ((maps.find((m) => m.id === id)?.places.length ?? 0) < 3) setStoreOpen('none'); else setSellOpen(true);
@@ -645,7 +646,7 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
             onSee={() => setStoreOpen('page')} />
         )}
         {storeOpen === 'page' && (
-          <StorePage store={store} maps={modeMaps} link={store.handle && listings.some((l) => l.live) ? storeLink(store.handle) : undefined} onOpen={(id) => { switchMap(id); setLandingOpen(true); }}
+          <StorePage store={store} maps={modeMaps} link={handle && storeLink(handle)} onOpen={(id) => { switchMap(id); setLandingOpen(true); }}
             onEdit={() => setStoreOpen('setup')} />
         )}
         {sellOpen && (
@@ -662,7 +663,7 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
           <LandingPage map={current} profile={{ ...store, name: creatorName }}
             onPreview={() => { setLandingOpen(false); setStoreOpen('none'); setBuyerView(true); setSelectedId(undefined); setPending(undefined); fitAll(); }}
             onEdit={creator ? () => { setLandingOpen(false); setSellOpen(true); } : undefined}
-            onGet={live && current.listing.price > 0 ? tryBuying : undefined} busy={buying}
+            link={links[current.id]} onGet={live && current.listing.price > 0 ? tryBuying : undefined} busy={buying}
             note={buyNote || (!cloudOn ? undefined : !live ? 'Turn this map on in My store so people can get it.' : current.listing.price > 0 ? undefined : 'This works for visitors. The map is already yours.')}
             onClose={() => setLandingOpen(false)} />
         )}

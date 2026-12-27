@@ -9,7 +9,7 @@ import PlaceList from './PlaceList';
 import { Page, StorePage } from './Store';
 import { setClipSource } from './clips';
 import { publicUrl } from './cloud';
-import { storeLink, type PublicRoute } from './route';
+import { mapPath, storeLink, type PublicRoute } from './route';
 import { useAccount } from './session';
 import { forgetWanted, getMap, loadPublicMap, loadPublicStore, storeMap, wanted, type PublicStore } from './shop';
 
@@ -27,11 +27,11 @@ function PublicStorePage({ handle }: { handle: string }) {
   useEffect(() => { loadPublicStore(handle).then((x) => { setS(x); document.title = `${x.name} · Travel Maps`; }).catch((e) => setErr(e.message)); }, [handle]);
   if (!s) return <Wait error={err} />;
   return <StorePage store={s} maps={s.maps.map((m) => storeMap(m, s.name))} counts={Object.fromEntries(s.maps.map((m) => [m.id, m.placeCount]))}
-    onOpen={(id) => window.location.assign(`/map/${id}`)} link={storeLink(s.handle)} bar={account} />;
+    onOpen={(id) => window.location.assign(mapPath(s.handle, s.maps.find((m) => m.id === id)!.slug))} link={storeLink(s.handle)} bar={account} />;
 }
 
-/** mytravelmaps.app/map/<id>: the sale page, the preview, and buying. */
-function PublicMapPage({ id }: { id: string }) {
+/** mytravelmaps.app/<store>/<map name>: the sale page, the preview, and buying. */
+function PublicMapPage({ at }: { at: Parameters<typeof loadPublicMap>[0] }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadPublicMap>>>();
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
@@ -42,7 +42,12 @@ function PublicMapPage({ id }: { id: string }) {
   const [fit, setFit] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const { person, ready, sync } = useAccount();
-  useEffect(() => { loadPublicMap(id).then((x) => { setData(x); document.title = `${x.map.name} · Travel Maps`; }).catch((e) => setErr(e.message)); }, [id]);
+  const id = data?.map.id ?? '';
+  useEffect(() => { loadPublicMap(at).then((x) => {
+    setData(x);
+    // An older address of this map works, and turns into the one it has now.
+    if (window.location.pathname !== x.path) history.replaceState(history.state, '', x.path + window.location.search + window.location.hash);
+    document.title = `${x.map.name} · Travel Maps`; }).catch((e) => setErr(e.message)); }, [at]);
   // Story videos of open places play from their public copy.
   useEffect(() => { setClipSource(async (url) => { if (!url.startsWith(publicUrl(''))) return undefined; const r = await fetch(url); return r.ok ? r.blob() : undefined; }); return () => setClipSource(undefined); }, []);
   const free = useMemo(() => (data ? freeIds(data.map) : new Set<string>()), [data]);
@@ -70,7 +75,7 @@ function PublicMapPage({ id }: { id: string }) {
   const place = map.places.find((p) => p.id === selected);
   const buy = () => { history.back(); setLockedOpen(false); get(); };
   if (!preview) return (
-    <LandingPage map={map} profile={profile} totals={totals} busy={busy} onGet={canBuy ? get : undefined} note={note || (canBuy ? undefined : 'Buying isn’t open yet.')} bar={account}
+    <LandingPage map={map} profile={profile} totals={totals} busy={busy} onGet={canBuy ? get : undefined} note={note || (canBuy ? undefined : 'Buying isn’t open yet.')} bar={account} link={window.location.origin + data.path}
       onPreview={() => { history.pushState({ preview: true }, ''); setPreview(true); setTimeout(() => setFit(Date.now()), 150); }} />
   );
   return (
@@ -90,5 +95,5 @@ function PublicMapPage({ id }: { id: string }) {
 }
 
 export default function Public({ route }: { route: PublicRoute }) {
-  return 'store' in route ? <PublicStorePage handle={route.store} /> : <PublicMapPage id={route.map} />;
+  return 'store' in route && !('name' in route) ? <PublicStorePage handle={route.store} /> : <PublicMapPage at={route} />;
 }

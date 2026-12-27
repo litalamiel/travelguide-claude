@@ -123,7 +123,7 @@ end $$;
 -- The creator's published maps, and whether the map changed since buyers last got it.
 create or replace function public.my_listings() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'map', l.map_id, 'live', l.live, 'version', l.version, 'changed', m.deleted_at is null and (
+  select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'slug', l.slug, 'map', l.map_id, 'live', l.live, 'version', l.version, 'changed', m.deleted_at is null and (
       c.doc is distinct from jsonb_build_object('name', m.name, 'places', (select jsonb_agg(public.shared_place(p) order by n) from jsonb_array_elements(m.doc->'places') with ordinality t(p, n)))
       or l.price is distinct from round((m.doc#>>'{listing,price}')::numeric, 2)
       or l.currency is distinct from coalesce(m.doc#>>'{listing,currency}', 'EUR')

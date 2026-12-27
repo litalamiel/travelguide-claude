@@ -15,7 +15,7 @@ const App = lazy(() => import('./App'));
 const Public = lazy(() => import('./Public'));
 const asked = publicRoute(window.location.pathname);
 // The creator's own store address with #store after it opens their editing page. Everyone else sees the store.
-const mine = !!asked && 'store' in asked && window.location.hash === STORE_HASH && loadMode() === 'creator' && loadStore([]).handle === asked.store;
+const mine = !!asked && 'store' in asked && !('name' in asked) && window.location.hash === STORE_HASH && loadMode() === 'creator' && loadStore([]).handle === asked.store;
 const route = mine ? undefined : asked;
 
 /** New visitors see the landing page. Saved work or reels sent by the bookmark open the app; #welcome always shows the page. */
@@ -93,8 +93,8 @@ function PublicRoot() {
   useEffect(() => { watchAccount(); }, []);
   // Back to a step the app made before this page was reloaded: load what belongs there.
   useEffect(() => {
-    const back = () => { if (window.location.pathname.toLowerCase() !== path) window.location.reload(); };
-    const path = window.location.pathname.toLowerCase();
+    // A map's page may correct its own address, so what counts is whether it's still a store or map page.
+    const back = () => { if (!publicRoute(window.location.pathname) || window.location.hash === STORE_HASH) window.location.reload(); };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, []);

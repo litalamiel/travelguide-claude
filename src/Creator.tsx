@@ -3,6 +3,7 @@ import { CATEGORIES } from './categories';
 import { formatPrice } from './Maps';
 import MapView from './MapView';
 import { Page } from './Store';
+import { ShareButton } from './Share';
 import type { Totals } from './shop';
 import type { AccountMode, CategoryId, CreatorProfile, Listing, TripMap } from './types';
 
@@ -104,12 +105,14 @@ const ONE: Partial<Record<CategoryId, [string, string]>> = {
 const nothing = () => {};
 
 /** One map's page in the store: what people see before they get it. */
-export function LandingPage({ map, profile, onPreview, onEdit, onClose, totals, onGet, busy, note, bar }: {
+export function LandingPage({ map, profile, onPreview, onEdit, onClose, totals, onGet, busy, note, bar, link }: {
   map: TripMap; profile: CreatorProfile; onPreview: () => void; onEdit?: () => void; onClose?: () => void;
   /** Visitors: the numbers for the whole map, since the locked places aren't sent. */
   totals?: Totals;
   /** Buy, or get a free map. Without it the button is off, as when creators look at their own page. */
   onGet?: () => void; busy?: boolean; note?: string; bar?: ReactNode;
+  /** This page's address, once the map is in the store. */
+  link?: string;
 }) {
   const l = map.listing;
   const free = useMemo(() => freeIds(map), [map]);
@@ -150,6 +153,7 @@ export function LandingPage({ map, profile, onPreview, onEdit, onClose, totals, 
           <div className="sale__cta">
             {get}
             <button className="btn" onClick={onPreview}>{isFree ? 'See the map' : 'Preview the map'}</button>
+            {link && <ShareButton link={link} title={map.name} />}
           </div>
           {note && <p className="muted small" role="status">{note}</p>}
         </div>

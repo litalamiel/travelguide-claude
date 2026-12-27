@@ -71,6 +71,17 @@ create table if not exists public.listings (
   unique (owner, map_id)
 );
 
+-- The readable end of a map's address: mytravelmaps.app/<store>/<slug>. A map that gets a new name gets a new address,
+-- and every address it had before keeps opening it.
+alter table public.listings add column if not exists slug text;
+create table if not exists public.listing_slugs (
+  owner      uuid not null references auth.users(id) on delete cascade,
+  slug       text not null,
+  listing_id uuid not null references public.listings(id) on delete cascade,
+  primary key (owner, slug)
+);
+create index if not exists listing_slugs_listing on public.listing_slugs (listing_id);
+
 create table if not exists public.listing_content (
   listing_id uuid primary key references public.listings(id) on delete cascade,
   doc        jsonb not null,
@@ -266,10 +277,46 @@ begin
 end $$;
 
 -- ───────────── Public pages: asked for by the app's server, which keeps the answer for a minute ─────────────
+-- "Café & Bars" becomes cafe-bars. Names in Hebrew and other scripts keep their own letters.
+create or replace function public.map_slug(p_title text) returns text
+language plpgsql immutable set search_path = '' as $$
+declare plain text; own text;
+begin
+  plain := trim('-' from left(trim('-' from regexp_replace(lower(regexp_replace(normalize(p_title, NFD), U&'[\0300-\036F''\2019]', '', 'g')), '[^a-z0-9]+', '-', 'g')), 60));
+  if length(regexp_replace(plain, '[^a-z]', '', 'g')) >= 3 then return plain; end if;
+  -- Without vowel points, spaces, signs and emoji.
+  own := regexp_replace(lower(normalize(p_title, NFC)), U&'[\0591-\05C7''"\05F3\05F4\2019]', '', 'g');
+  own := trim('-' from left(trim('-' from regexp_replace(own, U&'[\0001-\002F\003A-\0040\005B-\0060\007B-\00BF\2000-\2BFF\3000-\3004\FE00-\FE0F\+01F000-\+01FAFF]+', '-', 'g')), 60));
+  return coalesce(nullif(own, ''), 'map');
+end $$;
+
+create or replace function public.give_slug() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare base text := public.map_slug(new.title); s text; n int := 1;
+begin
+  if new.slug is not null and (new.slug = base or new.slug ~ ('^' || base || '-[0-9]+$')) then return null; end if;
+  -- Two maps with the same name: the second becomes paris-2. A name this map had before gives its old address back.
+  s := base;
+  loop
+    insert into public.listing_slugs (owner, slug, listing_id) values (new.owner, s, new.id) on conflict do nothing;
+    exit when exists (select 1 from public.listing_slugs x where x.owner = new.owner and x.slug = s and x.listing_id = new.id);
+    n := n + 1; s := base || '-' || n;
+  end loop;
+  update public.listings set slug = s where id = new.id;
+  return null;
+end $$;
+create or replace trigger give_slug after insert or update of title on public.listings for each row execute function public.give_slug();
+update public.listings set title = title where slug is null;
+
+create or replace function public.find_map(p_handle text, p_slug text) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select x.listing_id from public.stores s join public.listing_slugs x on x.owner = s.user_id where s.handle = lower(p_handle) and x.slug = lower(normalize(p_slug, NFC))
+$$;
+
 create or replace function public.public_store(p_handle text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('handle', s.handle, 'name', s.name, 'bio', s.bio, 'instagram', s.instagram, 'avatar', s.avatar,
-    'maps', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'title', l.title, 'price', l.price, 'currency', l.currency,
+    'maps', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'slug', l.slug, 'title', l.title, 'price', l.price, 'currency', l.currency,
         'description', l.public->'description', 'cover', l.public->'cover', 'discount', l.public->'discount', 'placeCount', l.public->'placeCount') order by l.published_at desc)
       from public.listings l where l.owner = s.user_id and l.live), '[]'::jsonb))
   from public.stores s where s.handle = lower(p_handle) and s.name <> ''
@@ -278,7 +325,7 @@ $$;
 
 create or replace function public.public_map(p_listing uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select l.public || jsonb_build_object('id', l.id, 'title', l.title, 'price', l.price, 'currency', l.currency, 'version', l.version, 'publishedAt', l.published_at,
+  select l.public || jsonb_build_object('id', l.id, 'slug', l.slug, 'title', l.title, 'price', l.price, 'currency', l.currency, 'version', l.version, 'publishedAt', l.published_at,
     'store', jsonb_build_object('handle', s.handle, 'name', s.name, 'avatar', s.avatar))
   from public.listings l join public.stores s on s.user_id = l.owner where l.id = p_listing and l.live
 $$;
@@ -303,7 +350,7 @@ end $$;
 
 -- ───────────── Who may touch which table ─────────────
 do $$ declare t text; begin
-  foreach t in array array['terms_acceptances','profiles','stores','maps','map_history','listings','listing_content','map_access','buyer_data','api_hits'] loop
+  foreach t in array array['terms_acceptances','profiles','stores','maps','map_history','listings','listing_slugs','listing_content','map_access','buyer_data','api_hits'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
   end loop;
@@ -338,11 +385,11 @@ create policy own on public.buyer_data for all to authenticated using (user_id =
 revoke execute on function public.current_terms(), public.has_access(uuid), public.agreed(), public.can_read_media(text), public.media_room(), public.accept_terms(text),
   public.save_map(text, text, jsonb, integer), public.delete_map(text), public.shared_place(jsonb), public.locked_place(jsonb, text), public.media_in(jsonb),
   public.publish_map(text, text), public.unpublish_map(text), public.claim_free_map(uuid), public.public_store(text), public.public_map(uuid),
-  public.hit_limit(text, text, integer, integer), public.has_buyers(uuid) from public, anon, authenticated;
+  public.hit_limit(text, text, integer, integer), public.has_buyers(uuid), public.map_slug(text), public.give_slug(), public.find_map(text, text) from public, anon, authenticated;
 grant execute on function public.current_terms(), public.has_access(uuid), public.agreed(), public.can_read_media(text), public.media_room(), public.accept_terms(text),
   public.save_map(text, text, jsonb, integer), public.delete_map(text), public.publish_map(text, text), public.unpublish_map(text), public.claim_free_map(uuid) to authenticated;
 grant usage on schema public to authenticated, service_role;
-grant execute on function public.public_store(text), public.public_map(uuid), public.hit_limit(text, text, integer, integer), public.has_buyers(uuid) to service_role;
+grant execute on function public.public_store(text), public.public_map(uuid), public.find_map(text, text), public.hit_limit(text, text, integer, integer), public.has_buyers(uuid) to service_role;
 
 -- ───────────── Photos and story videos ─────────────
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
