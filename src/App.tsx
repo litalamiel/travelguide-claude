@@ -22,6 +22,7 @@ import HighlightImport from './Highlight';
 import { STORE_HASH, hasStore, loadMode, loadStore, markStoreOpened, saveMode, saveStore } from './account';
 import { StorePage, StoreSetup } from './Store';
 import { MyMaps } from './MyMaps';
+import { SalesPage } from './Sales';
 import { mapPath, storeLink } from './route';
 import { finishBuying, getMap, gotId, loadGot, myListings, saveGot, setInStore, type MyListing } from './shop';
 import { MapMenu, type MapMenuState } from './MapMenu';
@@ -72,7 +73,7 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
   const [landingOpen, setLandingOpen] = useState(false);
   // The creator's store: who they are, plus the page people see.
   const [store, setStore] = useState(() => loadStore(maps));
-  const [storeOpen, setStoreOpen] = useState<'none' | 'setup' | 'page'>(openStore || (window.location.hash === STORE_HASH && mode === 'creator') ? 'setup' : 'none');
+  const [storeOpen, setStoreOpen] = useState<'none' | 'setup' | 'page' | 'sales'>(openStore || (window.location.hash === STORE_HASH && mode === 'creator') ? (!openStore && history.state?.page === 'sales' ? 'sales' : 'setup') : 'none');
   // The buyer's view of a map for sale: free places open, the rest are lock pins.
   const [buyerView, setBuyerView] = useState(false);
   const [lockedOpen, setLockedOpen] = useState(false);
@@ -192,21 +193,36 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
   useEffect(() => { if (sync.is === 'saved') setHandle(listings.some((l) => l.live) ? store.handle : undefined); }, [sync, listings]);
   const links: Record<string, string> = handle ? Object.fromEntries(listings.filter((l) => l.live).map((l) => [l.map, window.location.origin + mapPath(handle, l.slug)])) : {};
   const page = landingOpen ? 'map' : storeOpen;
-  const pageUrl = page === 'map' && live && handle ? mapPath(handle, live.slug) : page === 'page' && handle ? `/${handle}` : (handle && page === 'setup' ? `/${handle}` : import.meta.env.BASE_URL) + STORE_HASH;
+  const pageUrl = page === 'map' && live && handle ? mapPath(handle, live.slug) : page === 'page' && handle ? `/${handle}` : (handle && (page === 'setup' || page === 'sales') ? `/${handle}` : import.meta.env.BASE_URL) + STORE_HASH;
   const leaving = useRef(false);
+  const after = useRef<string>();
   // These pages are one step in the browser's history: back closes them, forward opens them again.
+  // My sales is a step of its own on top of My store, so back returns there.
   useEffect(() => {
-    const step = history.state as { page?: string; first?: boolean } | null;
-    if (page !== 'none') {
+    const step = history.state as { page?: string; first?: boolean; over?: boolean } | null;
+    const back = (n: number) => { if (!leaving.current) { leaving.current = true; history.go(-n); } };
+    if (step?.over && page !== 'sales') {
+      if (page === 'none' && !step.first) back(2); // Closed from My sales: over both steps.
+      else { after.current = page; back(1); }
+    } else if (page === 'sales' && step?.page && !step.over) history.pushState({ page, over: true, first: step.first }, '', pageUrl);
+    else if (page === 'sales' && step?.over) history.replaceState(step, '', pageUrl);
+    else if (page !== 'none') {
       if (step?.page || window.location.hash === STORE_HASH) history.replaceState({ page, map: current.id, first: step?.page ? step.first : true }, '', pageUrl);
       else history.pushState({ page, map: current.id }, '', pageUrl);
-    } else if (step?.page && !step.first) { if (!leaving.current) { leaving.current = true; history.back(); } } // Closed with a button. Step back only over a step we added ourselves.
+    } else if (step?.page && !step.first) back(1); // Closed with a button. Step back only over a step we added ourselves.
     else if (step?.page || window.location.hash === STORE_HASH) history.replaceState(null, '', import.meta.env.BASE_URL);
   }, [page, pageUrl, current.id]);
   useEffect(() => {
     const go = () => {
       leaving.current = false;
-      const to = history.state as { page?: 'map' | 'page' | 'setup'; map?: string } | null;
+      // Back from My sales because another page was opened: that page stays, on the step below.
+      if (after.current) {
+        const page = after.current; after.current = undefined;
+        if (page === 'none') history.replaceState(null, '', import.meta.env.BASE_URL);
+        else history.replaceState({ ...history.state, page }, '', window.location.href);
+        return;
+      }
+      const to = history.state as { page?: 'map' | 'page' | 'setup' | 'sales'; map?: string } | null;
       if (!to?.page && window.location.hash !== STORE_HASH) { setStoreOpen('none'); setLandingOpen(false); return; }
       if (loadMode() !== 'creator') return;
       if (to?.page === 'map') { if (to.map) setMapId(to.map); setLandingOpen(true); } else { const open = to?.page ?? 'setup'; setLandingOpen(false); setStoreOpen(open); }
@@ -643,8 +659,9 @@ export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: 
               if ((maps.find((m) => m.id === id)?.places.length ?? 0) < 3) setStoreOpen('none'); else setSellOpen(true);
             }}
             onToggle={togglePublished} onNewMap={() => { setStoreOpen('none'); setMapMenu('new'); }}
-            onSee={() => setStoreOpen('page')} />
+            onSee={() => setStoreOpen('page')} onSales={() => setStoreOpen('sales')} />
         )}
+        {storeOpen === 'sales' && <SalesPage maps={maps} />}
         {storeOpen === 'page' && (
           <StorePage store={store} maps={modeMaps} link={handle && storeLink(handle)} onOpen={(id) => { switchMap(id); setLandingOpen(true); }}
             onEdit={() => setStoreOpen('setup')} />

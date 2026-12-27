@@ -35,13 +35,13 @@ export function Page({ label, bar, foot, children }: { label: string; bar?: Reac
 }
 
 /** The creator fills in who they are and picks which maps show in the store. Saved as they type. */
-export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMap, onSee, busy, error, link, mapLinks = {} }: {
+export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMap, onSee, onSales, busy, error, link, mapLinks = {} }: {
   /** The map on its way in or out of the store, and what went wrong. */
   busy?: string; error?: string;
   /** The addresses that work now: the store's, once something is in it, and each map's by its id. */
   link?: string; mapLinks?: Record<string, string>;
   store: CreatorProfile; maps: TripMap[]; onChange: (s: CreatorProfile) => void;
-  onEditMap: (id: string) => void; onToggle: (id: string, on: boolean) => void; onNewMap: () => void; onSee: () => void;
+  onEditMap: (id: string) => void; onToggle: (id: string, on: boolean) => void; onNewMap: () => void; onSee: () => void; onSales: () => void;
 }) {
   const file = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState('');
@@ -77,7 +77,7 @@ export function StoreSetup({ store, maps, onChange, onEditMap, onToggle, onNewMa
         </section>
         <div className="store__right">
         {link && <ShareCard store={link} maps={maps.filter((m) => mapLinks[m.id]).map((m) => ({ name: m.name, link: mapLinks[m.id] }))} />}
-        <GettingPaid />
+        <GettingPaid onSales={onSales} />
         <section className="panel">
           <h2>Maps in your store</h2>
           <p className="muted">Turn on the maps you want to show.</p>

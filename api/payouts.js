@@ -1,7 +1,7 @@
 // How a creator gets paid. Stripe asks for their details on its own pages; we only keep the account's id.
 //   GET  /api/payouts                     -> {on, live, direct, ready, started}
 //   POST /api/payouts {country: "FR"}     -> {url}: Stripe's sign-up, or the rest of it
-//   POST /api/payouts {dashboard: true}   -> {url}: their sales and payouts at Stripe
+//   POST /api/payouts {dashboard: true}   -> {url}: their bank details and payouts at Stripe
 import { authUser, db, readBody } from './_lib/db.js';
 import { allow } from './_lib/limit.js';
 import { live, site, stripe, stripeOn } from './_lib/stripe.js';
@@ -28,7 +28,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ on: true, live, direct: !!p.direct, ready: !!(p.ready || p.direct), started: !!p.account });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST only' });
-    if (p.direct) return res.status(200).json({ url: `https://dashboard.stripe.com/${live ? '' : 'test/'}payments` });
+    if (p.direct) return res.status(200).json({ url: `https://dashboard.stripe.com/${live ? '' : 'test/'}settings/payouts` });
 
     const body = await readBody(req);
     if (body.dashboard) {

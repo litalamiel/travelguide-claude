@@ -9,7 +9,7 @@ const COUNTRIES = CODES.map((c) => ({ c, name: names.of(c) ?? c })).sort((a, b) 
 const here = () => { const c = navigator.language.split('-')[1]?.toUpperCase(); return CODES.includes(c) ? c : ''; };
 
 /** The card on Your store where a creator connects their bank through Stripe. Nothing shows while payments are off. */
-export function GettingPaid() {
+export function GettingPaid({ onSales }: { onSales: () => void }) {
   const { person } = useAccount();
   const [p, setP] = useState<Payouts>();
   const [country, setCountry] = useState(here);
@@ -27,7 +27,7 @@ export function GettingPaid() {
       {p && (p.ready ? (
         <div className="paid__row">
           <p className="muted">{p.direct ? 'Payments are on. Your sales go to your Stripe account.' : 'Payments are on. You keep 90% of every sale, paid to your bank.'}</p>
-          <button className="btn" disabled={busy} onClick={() => go({ dashboard: true })}>See my sales</button>
+          <button className="btn" onClick={onSales}>See my sales</button>
         </div>
       ) : p.started ? (
         <div className="paid__row">

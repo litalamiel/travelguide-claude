@@ -34,7 +34,7 @@ select t.ok(public.public_store('eva')#>>'{maps,0,slug}' is not null and public.
 delete from public.listings where map_id = 'rome2';
 create table t.r as select id from public.listings where map_id='rome'; grant select on t.r to authenticated, service_role;
 set role anon;
-select t.refused(q, 'permission denied', 'a stranger can''t: ' || q) from unnest(array['select * from public.orders','select * from public.payouts','select public.my_got_maps()','select public.my_listings()','select public.pay_order(''s'',''p'')']) q;
+select t.refused(q, 'permission denied', 'a stranger can''t: ' || q) from unnest(array['select * from public.orders','select * from public.payouts','select public.my_got_maps()','select public.my_listings()','select public.my_sales()','select public.pay_order(''s'',''p'')']) q;
 
 set role service_role; set request.uid = '';
 select t.ok(not public.can_sell((select id from t.r), true), 'nothing can be bought before the creator can be paid');
@@ -60,6 +60,12 @@ select public.open_order('cs_2', (select id from t.r), 'ffffffff-0000-0000-0000-
 select public.pay_order('cs_2','pi_2');
 select t.ok(public.refund_order('pi_2'), 'one of two payments is refunded');
 set role authenticated; select t.ok(jsonb_array_length(public.my_got_maps()) = 1, 'the map stays, because the other one stands');
+\echo == My sales
+set request.uid = 'eeeeeeee-0000-0000-0000-000000000005';
+select t.ok((select s->>'direct' = 'false' and jsonb_array_length(s->'sales') = 1 and s#>>'{sales,0,currency}' = 'EUR' and s#>>'{sales,0,sold}' = '1' and s#>>'{sales,0,paid}' = '1499' and s#>>'{sales,0,earned}' = '1349'
+  and s#>>'{sales,0,months,0,paid}' = '1499' and s#>>'{sales,0,maps,0,map}' = 'rome' and s#>>'{sales,0,latest,0,title}' = 'Rome' from public.my_sales('Asia/Jerusalem') s), 'the creator sees what sold, without the refunded one');
+set request.uid = 'ffffffff-0000-0000-0000-000000000006';
+select t.ok(public.my_sales()->'sales' = '[]', 'the buyer has no sales');
 set role service_role; select t.ok(public.refund_order('pi_1') and not public.refund_order('pi_zzz'), 'the other is refunded too');
 select t.ok(public.pay_order('cs_1','pi_1') is null, 'a late message from Stripe doesn''t bring it back');
 set role authenticated; select t.ok(public.my_got_maps() = '[]' and (select count(listing_id) from public.listing_content) = 0, 'and the map closes');
