@@ -19,7 +19,7 @@ Keep the keys out of chats and out of this repository. They go only into Vercel.
 5. Put a paid map in your store, open its page, add `?test` to the address and buy it with the card `4242 4242 4242 4242`, any future date and any code. With a test key only the site's owner can buy, so visitors never see it.
 6. When that works, activate the Stripe account, do steps 1 to 4 again in live mode (new keys and a new endpoint), and sell.
 
-Before the first real sale: move Vercel from Hobby to Pro (Hobby is for non-commercial sites), put the business name, country, fees, refunds and taxes in the terms (`src/Legal.tsx`), and publish the Google login app.
+Before the first real sale: move Vercel from Hobby to Pro (Hobby is for non-commercial sites), and put the business name, country, fees, refunds and taxes in the terms (`src/Legal.tsx`).
 
 ## How it works
 
