@@ -73,6 +73,59 @@ function MapTitle({ title, count, onRename }: { title: string; count: string; on
   );
 }
 
+const PHONE = '(max-width: 720px)';
+
+/** Phones: the list follows the finger. Swipe up to open it, swipe down (from the top of the list, or on its handle) to close it. */
+function useSwipe(sheet: RefObject<HTMLDivElement>, open: boolean, setOpen: (open: boolean) => void) {
+  useEffect(() => {
+    const el = sheet.current;
+    if (!el) return;
+    let from: { x: number; y: number; at: number; height: number; handle: boolean } | undefined;
+    let dragging = false;
+    const drop = () => { from = undefined; dragging = false; el.style.height = ''; el.style.transition = ''; el.style.zIndex = ''; };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length > 1) { drop(); return; }
+      const t = e.target as HTMLElement;
+      if (!window.matchMedia(PHONE).matches || t.closest('input')) return;
+      from = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp, height: el.offsetHeight, handle: !!t.closest('.plist__handle') };
+    };
+    const move = (e: TouchEvent) => {
+      if (!from) return;
+      const dy = e.touches[0].clientY - from.y;
+      if (!dragging) {
+        const dx = Math.abs(e.touches[0].clientX - from.x);
+        if (Math.max(dx, Math.abs(dy)) < 6) return;
+        // Sideways moves, and scrolling inside the open list, are left alone.
+        if (dx > Math.abs(dy) || (open ? dy < 0 || (!from.handle && el.scrollTop > 0) : dy > 0)) { from = undefined; return; }
+        dragging = true;
+        el.style.transition = 'none';
+        el.style.zIndex = '20'; // over the top bar
+      }
+      e.preventDefault();
+      el.style.height = `${Math.max(120, Math.min(from.height - dy, window.innerHeight - 20))}px`;
+    };
+    const end = (e: TouchEvent) => {
+      if (from && dragging) {
+        const dy = e.changedTouches[0].clientY - from.y;
+        const quick = Math.abs(dy) / Math.max(1, e.timeStamp - from.at) > 0.4;
+        if (Math.abs(dy) > (quick ? 24 : 90)) setOpen(dy < 0);
+      }
+      drop();
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', drop);
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', drop); };
+  }, [sheet, open, setOpen]);
+  useEffect(() => {
+    if (!open) return;
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [open, setOpen]);
+}
+
 /** Option A: places list beside the map on desktop; a sheet under the map on phones. */
 export default function PlaceList({ mapId, title, onRename, places, selectedId, onSelect, listRef, header, lockedCount = 0, onLocked, onBucket }: {
   mapId?: string; title: string; onRename?: (name: string) => void; places: Place[]; selectedId?: string; onSelect: (id: string) => void; listRef: RefObject<HTMLDivElement>;
@@ -85,18 +138,23 @@ export default function PlaceList({ mapId, title, onRename, places, selectedId, 
 }) {
   const [expanded, setExpanded] = useState(false);
   const total = places.length + lockedCount;
+  useSwipe(listRef, expanded, setExpanded);
   return (
+    <>
+    {expanded && <div className="plist__scrim" onClick={() => setExpanded(false)} />}
     <aside className={'plist' + (expanded ? ' plist--open' : '')} aria-label="Places" ref={listRef}>
       <div className="plist__handle" onClick={() => setExpanded((x) => !x)}>
         <span className="plist__grab" aria-hidden="true" />
         <MapTitle key={mapId} title={title} onRename={onRename} count={`${total} ${total === 1 ? 'place' : 'places'}${lockedCount ? ` · ${lockedCount} locked` : ''}`} />
-        <button type="button" className="plist__more" aria-expanded={expanded} onClick={(e) => { stop(e); setExpanded((x) => !x); }}>{expanded ? 'Show map' : 'Show list'}</button>
+        {expanded
+          ? <button type="button" className="plist__more icon-btn" aria-label="Close list" onClick={(e) => { stop(e); setExpanded(false); }}><Svg d="M6 6l12 12M18 6L6 18" size={20} w={2} /></button>
+          : <button type="button" className="plist__more" aria-expanded={false} onClick={(e) => { stop(e); setExpanded(true); }}>Show list</button>}
       </div>
       {header}
       <ul className="plist__ul">
         {places.map((p) => <PlaceCard key={p.id} p={p} on={p.id === selectedId} onSelect={() => { onSelect(p.id); setExpanded(false); }} onBucket={onBucket && (() => onBucket(p.id))} />)}
         {lockedCount > 0 && (
-          <li><button className="plocked" onClick={onLocked}>
+          <li><button className="plocked" onClick={() => { setExpanded(false); onLocked?.(); }}>
             <span className="plocked__ic"><Svg d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3" size={18} w={2.4} /></span>
             <span><strong>{lockedCount} more places locked</strong><small>They open with the map</small></span>
           </button></li>
@@ -104,5 +162,6 @@ export default function PlaceList({ mapId, title, onRename, places, selectedId, 
         {!places.length && !lockedCount && <li className="muted small plist__empty">No places yet. Search for one or add a highlight.</li>}
       </ul>
     </aside>
+    </>
   );
 }
