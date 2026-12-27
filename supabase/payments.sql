@@ -141,14 +141,33 @@ language sql stable security definer set search_path = '' as $$
   where a.user_id = auth.uid() and a.revoked_at is null
 $$;
 
+-- What this creator sold, for the My sales page. Real money only, without refunded sales. Amounts are in cents.
+-- One entry per currency, the one with the most sales first. Months are the creator's own, in their time zone.
+create or replace function public.my_sales(p_tz text default 'UTC') returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with s as (
+    select o.listing_id, o.title, o.amount, o.fee, upper(o.currency) cur, o.paid_at, to_char(o.paid_at at time zone p_tz, 'YYYY-MM') m
+    from public.orders o where o.seller = auth.uid() and o.live and o.status = 'paid')
+  select jsonb_build_object(
+    'direct', exists (select 1 from public.payouts p where p.user_id = auth.uid() and p.live and p.direct),
+    'sales', coalesce((select jsonb_agg(jsonb_build_object('currency', c.cur, 'sold', c.n, 'paid', c.paid, 'earned', c.paid - c.fee,
+      'months', (select jsonb_agg(jsonb_build_object('month', x.m, 'sold', x.n, 'paid', x.a) order by x.m) from (select m, count(*) n, sum(amount) a from s where s.cur = c.cur group by m) x),
+      -- A map is counted under the name it has now. A sale whose map is gone keeps the name it was sold under.
+      'maps', (select jsonb_agg(jsonb_build_object('map', x.map_id, 'title', x.title, 'sold', x.n, 'paid', x.a) order by x.a desc, x.title) from (
+        select l.map_id, coalesce(l.title, s.title) title, count(*) n, sum(s.amount) a from s left join public.listings l on l.id = s.listing_id where s.cur = c.cur group by l.id, l.map_id, coalesce(l.title, s.title)) x),
+      'latest', (select jsonb_agg(jsonb_build_object('at', x.paid_at, 'title', x.title, 'paid', x.amount) order by x.paid_at desc) from (
+        select s.paid_at, coalesce(l.title, s.title) title, s.amount from s left join public.listings l on l.id = s.listing_id where s.cur = c.cur order by s.paid_at desc limit 8) x)
+      ) order by c.n desc, c.cur) from (select cur, count(*) n, sum(amount) paid, sum(fee) fee from s group by cur) c), '[]'::jsonb))
+$$;
+
 alter table public.payouts enable row level security;
 alter table public.orders enable row level security;
 revoke all on public.payouts, public.orders from anon, authenticated;
 
 revoke execute on function public.price_now(public.listings), public.can_sell(uuid, boolean), public.checkout_info(uuid, uuid, boolean),
   public.open_order(text, uuid, uuid, integer, integer, text, boolean), public.pay_order(text, text), public.refund_order(text),
-  public.get_payout(uuid, boolean), public.set_payout(uuid, boolean, text, boolean), public.my_listings(), public.my_got_maps() from public, anon, authenticated;
+  public.get_payout(uuid, boolean), public.set_payout(uuid, boolean, text, boolean), public.my_listings(), public.my_got_maps(), public.my_sales(text) from public, anon, authenticated;
 grant execute on function public.can_sell(uuid, boolean), public.checkout_info(uuid, uuid, boolean),
   public.open_order(text, uuid, uuid, integer, integer, text, boolean), public.pay_order(text, text), public.refund_order(text),
   public.get_payout(uuid, boolean), public.set_payout(uuid, boolean, text, boolean) to service_role;
-grant execute on function public.my_listings(), public.my_got_maps() to authenticated;
+grant execute on function public.my_listings(), public.my_got_maps(), public.my_sales(text) to authenticated;

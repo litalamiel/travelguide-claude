@@ -1134,3 +1134,32 @@ a.sale__by { color: inherit; text-decoration: none; width: fit-content; } a.sale
   .plist__scrim { display: block; position: fixed; inset: 0; z-index: 19; background: rgba(23,41,58,.4); }
   .plist__more.icon-btn { display: flex; width: 44px; height: 44px; margin: -4px 0; }
 }
+
+/* ── My sales ── */
+.sales__cur { display: flex; gap: 8px; margin-bottom: 20px; }
+.sales__totals { display: flex; gap: 28px; margin: 0 0 28px; }
+.sales__totals > div { flex: 1; padding: 24px 28px; }
+.sales__totals dt { color: var(--muted); } .sales__totals dd { margin: 4px 0 0; font-size: 40px; font-weight: 700; line-height: 1.2; }
+.sales__two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 28px; align-items: start; }
+.panel .sales__list { list-style: none; margin: 14px 0 0; padding: 0; }
+.sales__list li { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.sales__list li > :nth-child(2) { flex: 1; min-width: 0; } .sales__list li > :last-child { font-variant-numeric: tabular-nums; }
+.sales__list strong, .sales__list small { display: block; } .sales__list small, .sales__list time { color: var(--muted); }
+.sales__list time { width: 58px; flex: none; } .sales__list .store__thumb { width: 56px; height: 56px; flex: none; }
+.bars { position: relative; height: 260px; margin-top: 18px; color: var(--muted); font-size: 14px; }
+.bars__line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.bars__line span { position: absolute; left: 0; top: 0; transform: translateY(-50%); padding-right: 10px; background: #fff; }
+.bars ul { position: absolute; inset: 24px 0 0 56px; display: flex; margin: 0; padding: 0; list-style: none; }
+.bars li { flex: 1; display: flex; flex-direction: column; text-align: center; border-radius: 8px; }
+.bars li > span:last-child { height: 28px; line-height: 34px; }
+.bars__col { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+.bars i { position: relative; width: 24px; max-width: 60%; background: #2E6FA7; border-radius: 4px 4px 0 0; }
+.bars b { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); padding: 1px 6px; border-radius: 6px; background: #fff; color: var(--ink); font-style: normal; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; }
+.bars b small { display: none; font-size: inherit; font-weight: 500; }
+.bars__now b { opacity: 1; } .bars ul:hover .bars__now b { opacity: 0; }
+.bars li:hover b, .bars ul li:focus-visible b { opacity: 1 !important; z-index: 1; } .bars li:hover b small, .bars li:focus-visible b small { display: inline; }
+.bars li:last-child:hover b { left: auto; right: -20px; transform: none; }
+@media (max-width: 860px) {
+  .sales__totals { flex-wrap: wrap; gap: 14px; margin-bottom: 18px; } .sales__totals > div { padding: 18px 20px; min-width: 130px; } .sales__totals dd { font-size: 28px; }
+  .sales__two { grid-template-columns: 1fr; gap: 18px; margin-top: 18px; } .bars { height: 210px; }
+}

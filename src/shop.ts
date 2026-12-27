@@ -89,6 +89,20 @@ export interface Payouts { on: boolean; live?: boolean; direct?: boolean; ready?
 export const loadPayouts = () => call<Payouts>('payouts');
 export async function openPayouts(body: { country?: string; dashboard?: boolean }) { window.location.assign((await call<{ url: string }>('payouts', { ...body, go: true })).url); }
 
+// ───────────── What a creator sold ─────────────
+/** Amounts are in cents. */
+export interface Sales {
+  currency: Listing['currency']; sold: number; paid: number; earned: number;
+  months: { month: string; sold: number; paid: number }[];
+  maps: { map: string | null; title: string; sold: number; paid: number }[];
+  latest: { at: string; title: string; paid: number }[];
+}
+export async function mySales(): Promise<{ direct: boolean; sales: Sales[] }> {
+  const { data, error } = await (await cloud()).rpc('my_sales', { p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' });
+  if (error) throw error;
+  return data;
+}
+
 // ───────────── Publishing ─────────────
 export interface MyListing { id: string; slug: string; map: string; live: boolean; version: number; changed: boolean }
 export async function myListings(): Promise<MyListing[]> {
