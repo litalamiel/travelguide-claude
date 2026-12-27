@@ -1,8 +1,8 @@
 # Buying maps
 
-People buy maps one at a time. Creators pay no subscription. Travel Maps keeps 10% of each sale (`FEE_PERCENT` in `api/_lib/stripe.js`) and Stripe pays the rest to the creator. Until the Stripe keys are in Vercel, paid maps show no working Buy button and free maps work.
+People buy maps one at a time. Creators pay no subscription. Travel Maps keeps 10% of each sale (`FEE_PERCENT` in `api/_lib/stripe.js`) and Stripe pays the rest to the creator. Without the Stripe keys in Vercel, only free maps can be had.
 
-## Set it up
+## Set it up (done Dec 27 2026)
 
 Keep the keys out of chats and out of this repository. They go only into Vercel.
 

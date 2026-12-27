@@ -32,7 +32,6 @@
 .lp-hero h1 span { display: block; }
 .lp-hero__box p { font-size: 18px; margin: 16px 0 0; }
 .lp-hero__box .lp-cta, .lp-creators .lp-cta { margin-top: 26px; }
-.lp-soon { align-self: center; padding: 6px 14px; border-radius: 99px; background: #fff; font-size: 15px; font-weight: 600; }
 .lp-cta { display: flex; gap: 12px; flex-wrap: wrap; }
 .lp-hero__place { position: absolute; z-index: 1; right: max(40px, calc(50% - 600px)); bottom: 40px; width: 320px; padding: 12px; display: flex; gap: 14px; align-items: center; background: #fff; border-radius: 22px; }
 .lp-hero__place img { width: 84px; height: 84px; border-radius: 12px; object-fit: cover; object-position: 86% 50%; }

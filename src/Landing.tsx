@@ -118,7 +118,6 @@ export default function Landing({ hasMaps, creator, onEnter }: { hasMaps: boolea
             <div className="lp-cta">
               <button className="lp-btn" onClick={() => onEnter('creator')}>Open a store</button>
               {/* Remove once people can pay. */}
-              <span className="lp-soon">Selling is coming soon</span>
             </div>
           </div>
           <ul>
