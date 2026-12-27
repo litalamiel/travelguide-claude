@@ -55,7 +55,7 @@ $$;
 -- Everything the server needs to open the payment page.
 create or replace function public.checkout_info(p_listing uuid, p_buyer uuid, p_live boolean) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('title', l.title, 'amount', public.price_now(l), 'currency', lower(l.currency),
+  select jsonb_build_object('title', l.title, 'description', coalesce(l.public->>'description', ''), 'amount', public.price_now(l), 'currency', lower(l.currency),
     'account', p.account, 'direct', coalesce(p.direct, false), 'ready', coalesce(p.ready or p.direct, false),
     'mine', l.owner = p_buyer,
     'has', exists (select 1 from public.map_access a where a.listing_id = l.id and a.user_id = p_buyer and a.revoked_at is null),
