@@ -46,8 +46,9 @@ export async function backupOnce(work: unknown) {
   if (!(await run('readonly', (s) => s.getKey(BACKUP)))) await run('readwrite', (s) => s.put(JSON.stringify(work), BACKUP));
 }
 
-/** A small portrait JPEG from about half a second into the video, for thumbnails and pins. */
-export function videoThumb(blob: Blob, w = 180): Promise<string> {
+/** A portrait JPEG from about half a second into the video, for thumbnails, pins and the place's photo.
+ * 540 wide is sharp on phones and about the size of the photos people add themselves. */
+export function videoThumb(blob: Blob, w = 540): Promise<string> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
     const v = document.createElement('video');
@@ -55,11 +56,11 @@ export function videoThumb(blob: Blob, w = 180): Promise<string> {
     const done = (fn: () => void) => { URL.revokeObjectURL(url); fn(); };
     v.onloadedmetadata = () => { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); };
     v.onseeked = () => {
-      const scale = w / (v.videoWidth || w);
+      const scale = Math.min(1, w / (v.videoWidth || w));
       const c = document.createElement('canvas');
-      c.width = w; c.height = Math.round((v.videoHeight || w * 16 / 9) * scale);
+      c.width = Math.round((v.videoWidth || w) * scale); c.height = Math.round((v.videoHeight || w * 16 / 9) * scale);
       c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height);
-      done(() => resolve(c.toDataURL('image/jpeg', 0.7)));
+      done(() => resolve(c.toDataURL('image/jpeg', 0.78)));
     };
     v.onerror = () => done(() => reject(new Error('This video format can’t be read in this browser.')));
   });

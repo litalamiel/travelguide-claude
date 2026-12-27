@@ -5,17 +5,26 @@ function Svg({ d, size = 18 }: { d: string; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 }
 
-/** Load clip videos from this browser's storage as object URLs (freed when the ids change or on unmount). */
+/** Load clip videos as object URLs, each one as soon as it's here (freed when the ids change or on unmount).
+ * An entry is undefined while it loads and null when it can't be found. */
 export function useClipUrls(ids: string[] | undefined) {
-  const [urls, setUrls] = useState<(string | null)[]>([]);
+  const [urls, setUrls] = useState<(string | null | undefined)[]>([]);
   const key = (ids ?? []).join(',');
   useEffect(() => {
     let alive = true;
     const made: string[] = [];
-    Promise.all((ids ?? []).map((id) => getClip(id).catch(() => undefined))).then((blobs) => {
-      if (!alive) return;
-      setUrls(blobs.map((b) => { if (!b) return null; const u = URL.createObjectURL(b); made.push(u); return u; }));
-    });
+    const list = ids ?? [];
+    setUrls(list.map(() => undefined));
+    // One after the other, in order, so the first story plays while the rest are still coming on a phone.
+    (async () => {
+      for (let j = 0; j < list.length; j++) {
+        const b = await getClip(list[j]).catch(() => undefined);
+        if (!alive) return;
+        const u = b ? URL.createObjectURL(b) : null;
+        if (u) made.push(u);
+        setUrls((us) => { const next = [...us]; next[j] = u; return next; });
+      }
+    })();
     return () => { alive = false; made.forEach((u) => URL.revokeObjectURL(u)); setUrls([]); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -33,8 +42,8 @@ export function StoryPlayer({ ids, label }: { ids: string[]; label: string }) {
   useEffect(() => { setI(0); }, [ids.join(',')]);
   useEffect(() => { setProgress(0); }, [i]);
   if (!n) return null;
-  const loaded = urls.length === n;
-  const missing = loaded && urls.every((u) => !u);
+  const loaded = urls.length === n && urls[i] !== undefined;
+  const missing = urls.length === n && urls.every((u) => u === null);
   const go = (d: number) => setI((x) => Math.min(n - 1, Math.max(0, x + d)));
   const url = urls[i];
   return (

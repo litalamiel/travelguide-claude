@@ -115,6 +115,7 @@ const WHY: Record<string, string> = {
   three_places_needed: 'Add at least 3 places first.',
   price_needed: 'Set a price first. 0 is free.',
   photos_not_uploaded: 'Your photos are still being saved. Try again in a moment.',
+  videos_not_uploaded: 'Your story videos are still being saved. Keep this page open and try again in a minute.',
   terms_needed: 'Agree to the terms first.',
 };
 /** Saves everything, then puts the map in the store, sends its changes to buyers, or takes it out. */
@@ -125,7 +126,16 @@ export async function setInStore(mapId: string, on: boolean): Promise<void> {
   if (s.is === 'error') throw new Error(s.message);
   const uid = getAccount().person?.id;
   if (!uid) throw new Error('Log in first.');
-  try { if (on) await publishMap(uid, mapId); else await unpublishMap(uid, mapId); } catch (e) {
+  try {
+    if (on) {
+      // A story that isn't in the account yet would reach buyers as a name with no video behind it.
+      const { data, error } = await (await cloud()).from('maps').select('doc').eq('owner', uid).eq('id', mapId).maybeSingle();
+      if (error) throw error;
+      const stories = ((data?.doc as TripMap | undefined)?.places ?? []).flatMap((p) => p.stories ?? []);
+      if (stories.some((s) => !s.startsWith('media:'))) throw new Error('videos_not_uploaded');
+      await publishMap(uid, mapId);
+    } else await unpublishMap(uid, mapId);
+  } catch (e) {
     const msg = (e as Error).message ?? '';
     console.warn('Store', e);
     throw new Error(Object.entries(WHY).find(([k]) => msg.includes(k))?.[1] ?? 'That didn’t work. Try again.');
