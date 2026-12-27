@@ -31,6 +31,7 @@ VITE_DEV_LOGIN_PASSWORD=...
 - `supabase/accounts.sql`: the tables and every rule about who may see or change what. `supabase/tests/run.sh` tests them on a local Postgres.
 - `src/cloud.ts`: login, files, publishing. `src/sync.ts`: keeps the browser and the account the same.
 - `api/public.js`: the public store and map pages. `api/account.js`: deleting an account. `api/_lib/limit.js`: daily limits on paid features.
+- Selling, buying and payouts: [PAYMENTS.md](PAYMENTS.md).
 - `vercel.json`: caching and the browser's security rules. A new outside script needs to be added there.
 
 When the terms change, change `TERMS_VERSION` in `src/cloud.ts` and `current_terms()` in the SQL together, and run that function in Supabase.

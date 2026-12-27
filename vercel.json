@@ -1,5 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/map/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:store([a-zA-Z0-9][a-zA-Z0-9-]{1,29})",
+      "destination": "/index.html"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

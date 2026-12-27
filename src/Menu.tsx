@@ -18,13 +18,13 @@ const ICONS = {
 };
 const Svg = ({ d }: { d: string }) => <svg aria-hidden="true" width={23} height={23} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 
-/** Home, Map and My trips (or My store). 'top' sits beside the name on wide screens, 'bottom' is the bar on phones; CSS shows one of them. */
+/** Home, My maps and My trips (for creators: Home, Map and My store). 'top' sits beside the name on wide screens, 'bottom' is the bar on phones; CSS shows one of them. */
 export function Menu({ place, active, creator, onMap, onMine }: MenuProps & { place: 'top' | 'bottom' }) {
   const on = (i: Item) => ({ className: 'menu__item' + (active === i ? ' menu__item--on' : ''), 'aria-current': active === i ? ('page' as const) : undefined });
   return (
     <nav className={`menu menu--${place}`} aria-label="Main">
       <a href="#welcome" {...on('home')}><Svg d={ICONS.home} />Home</a>
-      <button onClick={onMap} {...on('map')}><Svg d={ICONS.map} />Map</button>
+      <button onClick={onMap} {...on('map')}><Svg d={ICONS.map} />{creator ? 'Map' : 'My maps'}</button>
       <button onClick={onMine} {...on('mine')}><Svg d={creator ? ICONS.store : ICONS.trips} />{creator ? 'My store' : 'My trips'}</button>
     </nav>
   );

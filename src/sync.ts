@@ -291,6 +291,13 @@ export function syncNow(local: Local): Promise<SyncState> {
   return running;
 }
 
+/** Makes sure the account has the newest version of everything, before something that reads it there (publishing). */
+export async function saveNow(): Promise<SyncState> {
+  if (!work.local) return { is: 'error', message: 'Open your maps first.' };
+  await running;
+  return syncNow(work.local);
+}
+
 /** Signs out and removes the work from this browser, but only after the account has all of it, or the person chose to lose the rest. */
 export async function signOut(local: Local, { everywhere = false, anyway = false } = {}): Promise<SyncState> {
   if (!anyway) {

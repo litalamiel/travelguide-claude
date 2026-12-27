@@ -79,7 +79,7 @@ export function CreatorHeader({ reel, reelUrl }: { reel: Reel; reelUrl?: string 
 }
 
 /** Caption with an offer to translate it to English and save the English version. */
-export function CaptionBlock({ reel, onSave }: { reel: Reel; onSave: (patch: Partial<Reel>) => void }) {
+export function CaptionBlock({ reel, onSave }: { reel: Reel; onSave?: (patch: Partial<Reel>) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [draft, setDraft] = useState<{ text: string; lang?: string }>();
@@ -100,7 +100,7 @@ export function CaptionBlock({ reel, onSave }: { reel: Reel; onSave: (patch: Par
           <div className="captionblock__banner">Translated from {langName(draft.lang)}</div>
           <p className="detail__caption">{draft.text}</p>
           <div className="row">
-            <button className="btn btn--small btn--primary" onClick={() => { onSave({ caption: draft.text, captionOriginal: caption, captionLang: draft.lang }); setDraft(undefined); }}>Save in English</button>
+            {onSave && <button className="btn btn--small btn--primary" onClick={() => { onSave({ caption: draft.text, captionOriginal: caption, captionLang: draft.lang }); setDraft(undefined); }}>Save in English</button>}
             <button className="btn btn--small" onClick={() => setDraft(undefined)}>Keep original</button>
           </div>
         </>
@@ -225,7 +225,9 @@ function AddStories({ place, onUpdate }: { place: Place; onUpdate: (patch: Parti
   );
 }
 
-export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, selling, creatorName }: {
+export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, selling, creatorName, got }: {
+  /** A creator's place on a map this person got: they can add their own note and mark it visited. */
+  got?: boolean;
   place: Place; onUpdate: (patch: Partial<Place>) => void; onRemove: () => void; onClose: () => void;
   /** Buyer's preview: no editing. */
   readOnly?: boolean;
@@ -237,6 +239,12 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
   const c = categoryById(place.category);
   const [editing, setEditing] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const mine = got && (
+    <label className="field">Notes
+      <textarea dir="auto" rows={2} value={place.myNote ?? ''} onChange={(e) => onUpdate({ myNote: e.target.value })} placeholder="Only you see these" />
+    </label>
+  );
+  const visited = <button className={'btn ' + (place.visited ? '' : 'btn--dark')} onClick={() => onUpdate({ visited: !place.visited })}>{place.visited ? 'Visited ✓' : 'Mark as visited'}</button>;
   if (creatorName && place.source !== 'reel') {
     // Design 3A: creator, tags, name, story player, note.
     return (
@@ -271,6 +279,8 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
             <button className="btn btn--small btn--danger" style={{ alignSelf: 'flex-start' }} onClick={onRemove}>Remove place</button>
           </>
         )}
+        {mine}
+        {got && visited}
         <a className="btn btn--primary" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([place.name, place.address].filter(Boolean).join(', '))}${place.placeId ? `&query_place_id=${place.placeId}` : ''}`} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>
       </aside>
     );
@@ -297,8 +307,11 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
       {!!place.stories?.length && <StoryPlayer ids={place.stories} label={place.name} />}
       <Carousel photos={place.photos ?? []} alt={place.name} />
       {selling && <AddStories place={place} onUpdate={onUpdate} />}
-      {place.reel && <CaptionBlock reel={place.reel} onSave={(patch) => onUpdate({ reel: { ...place.reel, ...patch } })} />}
+      {place.reel && <CaptionBlock reel={place.reel} onSave={readOnly ? undefined : (patch) => onUpdate({ reel: { ...place.reel, ...patch } })} />}
       {place.source !== 'reel' && (place.mustSee || place.ifTime || place.kids) && <div className="card__tags"><FlagTags place={place} /></div>}
+      {readOnly && place.note && <p className="detail__note">“{place.note}”</p>}
+      {mine}
+      {!readOnly && <>
       <PriorityControl value={place} onChange={(patch) => onUpdate(patch)} />
       <label className="field">Notes
         <textarea rows={2} value={place.note ?? ''} onChange={(e) => onUpdate({ note: e.target.value })} placeholder="e.g. go early, book ahead" />
@@ -321,8 +334,9 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
       ) : (
         <button className="btn btn--small detail__editbtn" onClick={() => setEditing(true)}>Edit</button>
       )}
+      </>}
       <div className="row detail__actions">
-        <button className={'btn ' + (place.visited ? '' : 'btn--dark')} onClick={() => onUpdate({ visited: !place.visited })}>{place.visited ? 'Visited ✓' : 'Mark as visited'}</button>
+        {(!readOnly || got) && visited}
         <a className="btn" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([place.name, place.address].filter(Boolean).join(', '))}${place.placeId ? `&query_place_id=${place.placeId}` : ''}`} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>
       </div>
     </aside>

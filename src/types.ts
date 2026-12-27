@@ -43,6 +43,10 @@ export interface Place {
   stories?: string[];
   /** Creator maps: shown open in the buyer's preview; every other place is a locked pin. */
   free?: boolean;
+  /** On a map someone got from a creator: this place is their own addition, not the creator's. */
+  own?: boolean;
+  /** On a map someone got from a creator: their private note. The creator's own words stay in `note`. */
+  myNote?: string;
 }
 
 /** A place the user is looking at on the map before confirming "Add to map". */
@@ -129,4 +133,6 @@ export interface TripMap {
   trips?: SavedTrip[];
   /** Maps made in the creator account (to sell). Traveler maps leave this unset. */
   creator?: boolean;
+  /** A map this person got from a creator. Kept apart from their own maps: they can't change the creator's places. */
+  got?: { listing: string; by: string; avatar?: string };
 }

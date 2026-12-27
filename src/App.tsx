@@ -21,6 +21,9 @@ import { CreatorStats, LandingPage, LockedSheet, ModeSwitch, Studio, freeIds } f
 import HighlightImport from './Highlight';
 import { STORE_HASH, hasStore, loadMode, loadStore, markStoreOpened, saveMode, saveStore } from './account';
 import { StorePage, StoreSetup } from './Store';
+import { MyMaps } from './MyMaps';
+import { storeLink } from './route';
+import { finishBuying, gotId, loadGot, myListings, saveGot, setInStore, type MyListing } from './shop';
 import { MapMenu, type MapMenuState } from './MapMenu';
 import { Menu, MenuContext, type MenuProps } from './Menu';
 import { BulkReview, CollectionImport, FindOnMap, batchFromHash, collectionFrom, teachBulk, toPlaces, useBulkReader, type BulkTarget, type ReelBatch } from './Bulk';
@@ -35,8 +38,8 @@ function Icon({ d, size = 20 }: { d: string; size?: number }) {
   );
 }
 
-/** `openTrips` counts the times My trips was chosen on the home page. */
-export default function App({ openStore = false, openTrips = 0 }: { openStore?: boolean; openTrips?: number }) {
+/** `openTrips` and `openMaps` count the times My trips and My maps were chosen on the home page. */
+export default function App({ openStore = false, openTrips = 0, openMaps = 0 }: { openStore?: boolean; openTrips?: number; openMaps?: number }) {
   const [maps, setMaps] = useState<TripMap[]>(loadMaps);
   // Design 1A: two accounts in one app. Each has its own maps; creator maps are the ones you sell.
   // Only people who opened a store can switch between the two; everyone else is a traveler.
@@ -47,13 +50,22 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
   });
   const inMode = (m: TripMap, md: AccountMode = mode) => !!m.creator === (md === 'creator');
   const [mapId, setMapId] = useState<string>(() => (maps.find((m) => inMode(m)) ?? maps[0]).id);
-  const current = maps.find((m) => m.id === mapId) ?? maps.find((m) => inMode(m)) ?? maps[0];
+  // Maps bought or got from creators. They live beside the person's own maps and are never saved as theirs.
+  const [got, setGot] = useState<TripMap[]>([]);
+  const current = maps.find((m) => m.id === mapId) ?? got.find((m) => m.id === mapId) ?? maps.find((m) => inMode(m)) ?? maps[0];
   const modeMaps = maps.filter((m) => inMode(m));
   const creator = mode === 'creator';
   const places = current.places;
+  /** Changes one map, wherever it's kept. */
+  const change = useCallback((id: string, fn: (m: TripMap) => TripMap) => {
+    const one = (ms: TripMap[]) => ms.map((m) => (m.id === id ? fn(m) : m));
+    if (id.startsWith(gotId(''))) { gotDirty.current.add(id); setGot(one); } else setMaps(one);
+  }, []);
+  const gotDirty = useRef(new Set<string>());
   const setPlaces = useCallback((fn: (ps: Place[]) => Place[]) => {
-    setMaps((ms) => ms.map((m) => (m.id === current.id ? { ...m, places: fn(m.places) } : m)));
-  }, [current.id]);
+    // What someone adds to a creator's map is marked as their own.
+    change(current.id, (m) => { const places = fn(m.places); return { ...m, places: m.got ? places.map((p) => (p.own || m.places.some((x) => x.id === p.id) ? p : { ...p, own: true })) : places }; });
+  }, [change, current.id]);
   const [mapMenu, setMapMenu] = useState<MapMenuState>('closed');
   const [mapsOpen, setMapsOpen] = useState(false);
   const [sellOpen, setSellOpen] = useState(false);
@@ -85,7 +97,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
   const trips = current.trips ?? [];
   const trip = trips.find((t) => t.id === tripId);
   const plan = useMemo(() => (trip ? daysFromTrip(trip, places) : undefined), [trip, places]);
-  const saveTrip = (t: SavedTrip) => setMaps((ms) => ms.map((m) => (m.id === current.id ? { ...m, trips: (m.trips ?? []).some((x) => x.id === t.id) ? (m.trips ?? []).map((x) => (x.id === t.id ? t : x)) : [...(m.trips ?? []), t] } : m)));
+  const saveTrip = (t: SavedTrip) => change(current.id, (m) => ({ ...m, trips: (m.trips ?? []).some((x) => x.id === t.id) ? (m.trips ?? []).map((x) => (x.id === t.id ? t : x)) : [...(m.trips ?? []), t] }));
   // Places you add to a trip yourself (a stop or a night's hotel) also go on the bucket list.
   const editTrip = (t: SavedTrip) => {
     const ids = (x?: SavedTrip) => (x?.days ?? []).flatMap((d) => [...d.placeIds, ...(d.stayId ? [d.stayId] : [])]);
@@ -94,7 +106,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
     saveTrip(t);
     if (added.size) setPlaces((ps) => ps.map((p) => (added.has(p.id) && !p.bucket ? { ...p, bucket: true } : p)));
   };
-  const deleteTrip = (id: string) => { setMaps((ms) => ms.map((m) => (m.id === current.id ? { ...m, trips: (m.trips ?? []).filter((x) => x.id !== id) } : m))); setTripId(undefined); setActiveDay(undefined); };
+  const deleteTrip = (id: string) => { change(current.id, (m) => ({ ...m, trips: (m.trips ?? []).filter((x) => x.id !== id) })); setTripId(undefined); setActiveDay(undefined); };
   const [activeDay, setActiveDay] = useState<number>();
 
   useEffect(() => setStorageWarning(!saveMaps(maps)), [maps]);
@@ -106,6 +118,72 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
     // Once per visit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const { person } = useAccount();
+  // ── Maps this person got from creators ──
+  const [myMapsOpen, setMyMapsOpen] = useState(false);
+  useEffect(() => { if (openMaps) { setTripsOpen(false); setMyMapsOpen(true); } }, [openMaps]);
+  const [gotNote, setGotNote] = useState('');
+  useEffect(() => {
+    if (!person) return;
+    let gone = false;
+    (async () => {
+      const q = new URLSearchParams(window.location.search);
+      const paid = q.get('paid');
+      let open = q.get('map') ?? undefined;
+      if (paid || open || q.has('payouts')) history.replaceState(null, '', window.location.pathname + window.location.hash);
+      if (q.has('payouts')) { saveMode('creator'); setModeState('creator'); setStoreOpen('setup'); }
+      if (paid) {
+        // Stripe confirms a card within seconds. Some ways to pay take days, and then the map opens by itself later.
+        for (let i = 0; i < 4 && !open && !gone; i++) {
+          if (i) await new Promise((r) => setTimeout(r, 2000));
+          try { open = await finishBuying(paid); } catch (e) { setGotNote((e as Error).message); break; }
+        }
+        if (!open) { setGotNote((n) => n || 'Your payment is on its way. The map shows here as soon as it arrives.'); saveMode('traveler'); setModeState('traveler'); setMyMapsOpen(true); }
+      }
+      const list = await loadGot();
+      if (gone) return;
+      setGot(list);
+      const m = open && list.find((x) => x.got?.listing === open);
+      if (m) { saveMode('traveler'); setModeState('traveler'); setMyMapsOpen(false); setMapId(m.id); setTimeout(() => setFitKey(Date.now()), 300); }
+    })().catch(() => { if (!gone) setGotNote('The maps you got didn’t load. Reload the page to try again.'); });
+    return () => { gone = true; };
+  }, [person?.id]);
+  // Their own notes, marks and trips on those maps are saved a moment after each change.
+  const [gotFailed, setGotFailed] = useState(0);
+  useEffect(() => {
+    if (!gotDirty.current.size) return;
+    const t = setTimeout(async () => {
+      const ids = [...gotDirty.current]; gotDirty.current.clear();
+      for (const id of ids) { const m = got.find((x) => x.id === id); if (m) try { await saveGot(m); setGotNote(''); } catch { gotDirty.current.add(id); } }
+      if (gotDirty.current.size) { setGotNote('Your last changes aren’t saved yet. We’ll try again.'); setTimeout(() => setGotFailed((n) => n + 1), 8000); }
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [got, gotFailed]);
+
+  // ── What's in the public store ──
+  const [listings, setListings] = useState<MyListing[]>([]);
+  const [storeBusy, setStoreBusy] = useState<string>();
+  const [storeError, setStoreError] = useState('');
+  const { sync } = useAccount();
+  const refreshListings = useCallback(async () => {
+    const ls = await myListings();
+    setListings(ls);
+    // "In store" on each map says what is really there.
+    const live = new Set(ls.filter((l) => l.live).map((l) => l.map));
+    setMaps((ms) => (ms.some((m) => m.listing && !!m.listing.published !== live.has(m.id)) ? ms.map((m) => (m.listing && !!m.listing.published !== live.has(m.id) ? { ...m, listing: { ...m.listing, published: live.has(m.id) } } : m)) : ms));
+  }, []);
+  useEffect(() => { if (person && storeOwner && sync.is === 'saved' && !storeBusy) refreshListings().catch(() => {}); }, [person, storeOwner, sync, storeBusy, refreshListings]);
+  const toStore = async (id: string, on: boolean) => {
+    if (!cloudOn) return;
+    if (!person) { setAccount({ open: 'login' }); return; }
+    setStoreBusy(id); setStoreError('');
+    // Let a change that was just made reach the saved copy first.
+    await new Promise((r) => setTimeout(r, 50));
+    try { await setInStore(id, on); } catch (e) { setStoreError((e as Error).message); }
+    await refreshListings().catch(() => {});
+    setStoreBusy(undefined);
+  };
+  const changed = !!listings.find((l) => l.map === current.id && l.live && l.changed);
   // The store and map pages are a step in the browser's history: back closes them, forward opens the store again.
   const pageOpen = storeOpen !== 'none' || landingOpen;
   useEffect(() => {
@@ -133,11 +211,10 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
 
   const switchMap = (id: string) => {
     setMapId(id); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setCats([]); setKidsOnly(false); setBucketOnly(false); setMapsOpen(false);
-    const m = maps.find((x) => x.id === id);
+    const m = [...maps, ...got].find((x) => x.id === id);
     // Show the area with this map's pins.
     if (m?.places.length) fitAll();
   };
-  const { person } = useAccount();
   const openStoreSetup = () => { markStoreOpened(); setStoreOwner(true); setMode('creator'); setStoreOpen('setup'); };
   const createMap = (name: string) => {
     // One map without an account. The next one needs a login.
@@ -182,7 +259,10 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
     if (id === current.id) switchMap(next.filter((m) => inMode(m))[0].id);
   };
   const saveListing = (l: Listing) => setMaps((ms) => ms.map((m) => (m.id === current.id ? { ...m, listing: l } : m)));
-  const togglePublished = (id: string, on: boolean) => setMaps((ms) => ms.map((m) => (m.id === id && m.listing ? { ...m, listing: { ...m.listing, published: on } } : m)));
+  const togglePublished = (id: string, on: boolean) => {
+    if (cloudOn) { toStore(id, on); return; }
+    setMaps((ms) => ms.map((m) => (m.id === id && m.listing ? { ...m, listing: { ...m.listing, published: on } } : m)));
+  };
 
   // Debounced place search
   useEffect(() => {
@@ -345,10 +425,10 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
     : visible;
 
   const menu: MenuProps = {
-    active: pageOpen || (!creator && (tripsOpen || !!plan)) ? 'mine' : 'map',
+    active: myMapsOpen ? 'map' : pageOpen || (!creator && (tripsOpen || !!plan)) ? 'mine' : 'map',
     creator,
-    onMap: () => { setStoreOpen('none'); setLandingOpen(false); setTripsOpen(false); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setPanel('none'); },
-    onMine: () => { if (creator) { setLandingOpen(false); setStoreOpen('setup'); } else { setPanel('none'); setTripsOpen(true); } },
+    onMap: () => { setStoreOpen('none'); setLandingOpen(false); setTripsOpen(false); setMyMapsOpen(!creator); setTripId(undefined); setActiveDay(undefined); setSelectedId(undefined); setPanel('none'); },
+    onMine: () => { if (creator) { setLandingOpen(false); setStoreOpen('setup'); } else { setPanel('none'); setMyMapsOpen(false); setTripsOpen(true); } },
   };
 
   return (
@@ -466,7 +546,13 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
             onBucket={buyerView || creator ? undefined : (id) => setPlaces((ps) => ps.map((p) => (p.id === id ? { ...p, bucket: !p.bucket } : p)))}
             lockedCount={buyerView ? visible.filter((p) => !free.has(p.id)).length : 0} onLocked={() => { setSelectedId(undefined); setLockedOpen(true); }}
             header={creator && !buyerView ? (
-              <Studio maps={modeMaps} currentId={current.id} onOpen={switchMap} onSell={() => setSellOpen(true)} onLanding={() => setLandingOpen(true)} onPreview={() => { setBuyerView(true); setSelectedId(undefined); fitAll(); }} />
+              <Studio maps={modeMaps} currentId={current.id} onOpen={switchMap}
+                update={changed || (storeError && current.creator) ? (
+                  <div className="studio__update">
+                    <span>{storeError ? <span role="alert">{storeError}</span> : <><strong>You changed this map</strong><small>Buyers still see the old one.</small></>}</span>
+                    <button className="btn btn--small btn--primary" disabled={!!storeBusy} onClick={() => toStore(current.id, true)}>{storeBusy ? 'Publishing…' : 'Publish update'}</button>
+                  </div>
+                ) : undefined} onSell={() => setSellOpen(true)} onLanding={() => setLandingOpen(true)} onPreview={() => { setBuyerView(true); setSelectedId(undefined); fitAll(); }} />
             ) : undefined} />
         )}
         {!plan && visible.length === 0 && !creator && <div className="empty">{kidsOnly && !cats.length ? 'No kids friendly places yet.' : cats.length ? `No ${cats.map((c) => categoryById(c).label.toLowerCase()).join(' or ')} places yet.` : bucketOnly ? 'Your bucket list is empty.' : 'No places yet. Search for one or add a reel.'}</div>}
@@ -509,7 +595,7 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
         )}
         {/* The place card opens from the map or the list, and also over an open itinerary (pin or stop clicked). */}
         {selected && !pending && (
-          <PlaceDetail key={selected.id} place={selected} readOnly={buyerView} selling={creator && !buyerView} creatorName={current.creator ? creatorName : undefined} onUpdate={(patch) => update(selected.id, patch)} onRemove={() => remove(selected.id)} onClose={() => setSelectedId(undefined)} />
+          <PlaceDetail key={selected.id} place={selected} readOnly={buyerView || (!!current.got && !selected.own)} got={!!current.got && !selected.own} selling={creator && !buyerView} creatorName={current.creator ? creatorName : selected.own ? undefined : current.got?.by} onUpdate={(patch) => update(selected.id, patch)} onRemove={() => remove(selected.id)} onClose={() => setSelectedId(undefined)} />
         )}
         {tripsOpen && (
           <TripsPanel
@@ -528,8 +614,10 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
             onClose={() => setMapsOpen(false)}
           />
         )}
+        {myMapsOpen && !creator && <MyMaps maps={modeMaps} got={got} note={gotNote} onOpen={(id) => { setMyMapsOpen(false); switchMap(id); }} bar={<AccountButton storeOwner={storeOwner} onStore={openStoreSetup} />} />}
+        {!myMapsOpen && gotNote && <div className="toast" role="status">{gotNote}</div>}
         {storeOpen === 'setup' && (
-          <StoreSetup store={store} maps={modeMaps} onChange={setStore}
+          <StoreSetup store={store} maps={modeMaps} onChange={setStore} busy={storeBusy} error={storeError} open={listings.some((l) => l.live)}
             onEditMap={(id) => {
               switchMap(id);
               if ((maps.find((m) => m.id === id)?.places.length ?? 0) < 3) setStoreOpen('none'); else setSellOpen(true);
@@ -538,13 +626,15 @@ export default function App({ openStore = false, openTrips = 0 }: { openStore?: 
             onSee={() => setStoreOpen('page')} />
         )}
         {storeOpen === 'page' && (
-          <StorePage store={store} maps={modeMaps} onOpen={(id) => { switchMap(id); setLandingOpen(true); }}
+          <StorePage store={store} maps={modeMaps} link={store.handle && listings.some((l) => l.live) ? storeLink(store.handle) : undefined} onOpen={(id) => { switchMap(id); setLandingOpen(true); }}
             onEdit={() => setStoreOpen('setup')} />
         )}
         {sellOpen && (
           <SellPanel
             key={current.id} map={current} storeName={store.name.trim()}
-            onSave={(l, open) => { saveListing(l); if (l.price > 0) setPlaces((ps) => ps.map((p) => (!!p.free === open.has(p.id) ? p : { ...p, free: open.has(p.id) || undefined }))); if (!store.name.trim()) setStore((s) => ({ ...s, name: l.creatorName })); }}
+            onSave={(l, open) => { saveListing(l); if (l.price > 0) setPlaces((ps) => ps.map((p) => (!!p.free === open.has(p.id) ? p : { ...p, free: open.has(p.id) || undefined }))); if (!store.name.trim()) setStore((s) => ({ ...s, name: l.creatorName }));
+              // The page is saved: put it in the store, take it out, or show buyers the new price and text.
+              if (cloudOn && l.published !== undefined && (l.published || current.listing?.published)) toStore(current.id, l.published); }}
             onPreview={() => { setSellOpen(false); setLandingOpen(true); }}
             onClose={() => setSellOpen(false)}
           />

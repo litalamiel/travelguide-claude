@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CATEGORIES } from './categories';
 import { formatPrice } from './Maps';
 import MapView from './MapView';
 import { Page } from './Store';
+import type { Totals } from './shop';
 import type { AccountMode, CategoryId, CreatorProfile, Listing, TripMap } from './types';
 
 const LOCK = 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3';
@@ -59,7 +60,9 @@ export function CreatorStats({ map }: { map: TripMap }) {
 }
 
 /** Creator view: the maps you sell, at the top of the places list. */
-export function Studio({ maps, currentId, onOpen, onSell, onLanding, onPreview }: {
+export function Studio({ maps, currentId, onOpen, onSell, onLanding, onPreview, update }: {
+  /** Set when the open map changed since buyers last got it. */
+  update?: ReactNode;
   maps: TripMap[]; currentId: string; onOpen: (id: string) => void; onSell: () => void; onLanding: () => void; onPreview: () => void;
 }) {
   return (
@@ -81,6 +84,7 @@ export function Studio({ maps, currentId, onOpen, onSell, onLanding, onPreview }
         <button className="btn btn--small" onClick={onLanding} disabled={!maps.find((m) => m.id === currentId)?.listing}>See page</button>
         <button className="btn btn--small" onClick={onPreview} disabled={!maps.find((m) => m.id === currentId)?.listing}>Preview as buyer</button>
       </div>
+      {update}
     </section>
   );
 }
@@ -100,7 +104,13 @@ const ONE: Partial<Record<CategoryId, [string, string]>> = {
 const nothing = () => {};
 
 /** One map's page in the store: what people see before they get it. */
-export function LandingPage({ map, profile, onPreview, onEdit, onClose }: { map: TripMap; profile: CreatorProfile; onPreview: () => void; onEdit?: () => void; onClose: () => void }) {
+export function LandingPage({ map, profile, onPreview, onEdit, onClose, totals, onGet, busy, note, bar }: {
+  map: TripMap; profile: CreatorProfile; onPreview: () => void; onEdit?: () => void; onClose?: () => void;
+  /** Visitors: the numbers for the whole map, since the locked places aren't sent. */
+  totals?: Totals;
+  /** Buy, or get a free map. Without it the button is off, as when creators look at their own page. */
+  onGet?: () => void; busy?: boolean; note?: string; bar?: ReactNode;
+}) {
   const l = map.listing;
   const free = useMemo(() => freeIds(map), [map]);
   const badge = useMemo(() => ({ avatar: profile.avatar, letter: profile.name[0]?.toUpperCase() ?? 'C' }), [profile.avatar, profile.name]);
@@ -110,22 +120,24 @@ export function LandingPage({ map, profile, onPreview, onEdit, onClose }: { map:
   if (!l) return null;
   const live = discountLive(l);
   const price = finalPrice(l);
-  const stories = map.places.reduce((s, p) => s + (p.stories?.length ?? 0), 0);
-  const counts = CATEGORIES.map((c) => ({ c, n: map.places.filter((p) => p.category === c.id).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  const stories = totals?.stories ?? map.places.reduce((s, p) => s + (p.stories?.length ?? 0), 0);
+  const counts = CATEGORIES.map((c) => ({ c, n: totals ? totals.counts[c.id] ?? 0 : map.places.filter((p) => p.category === c.id).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
   const cover = l.cover || map.places.find((p) => p.photos?.length)?.photos?.[0];
   const inside = l.inside?.filter((x) => x.trim()) ?? [];
   const isFree = price.price <= 0;
   const locked = map.places.length - free.size;
+  const get = <button className="btn btn--primary" disabled={!onGet || busy} onClick={onGet}>{busy ? 'One moment…' : isFree ? 'Get the map' : `Buy for ${formatPrice(price)}`}</button>;
+  const face = <><Avatar profile={profile} size={44} /><strong>{profile.name}</strong></>;
   return (
     <Page label={map.name} foot={
       <div className="sale__bar"><div>
         <Avatar profile={profile} size={44} /><strong dir="auto">{map.name}</strong>
-        <button className="btn btn--primary" disabled>{isFree ? 'Get the map' : `Buy for ${formatPrice(price)}`}</button>
+        {get}
       </div></div>
-    } bar={<>{onEdit && <button className="btn" onClick={onEdit}>Edit page</button>}<button className="btn" onClick={onClose}>Close</button></>}>
+    } bar={<>{onEdit && <button className="btn" onClick={onEdit}>Edit page</button>}{onClose && <button className="btn" onClick={onClose}>Close</button>}{bar}</>}>
       <div className="sale__hero">
         <div>
-          <div className="sale__by"><Avatar profile={profile} size={44} /><strong>{profile.name}</strong></div>
+          {totals && profile.handle ? <a className="sale__by" href={`/${profile.handle}`}>{face}</a> : <div className="sale__by">{face}</div>}
           <h1 dir="auto">{map.name}</h1>
           {l.description && <p className="sale__line" dir="auto">{l.description}</p>}
           <p className="sale__price">{live && <s>{formatPrice(l)}</s>}<b>{formatPrice(price)}</b> {map.places.length} places{stories ? ` · ${stories} ${stories === 1 ? 'story' : 'stories'}` : ''}</p>
@@ -136,10 +148,10 @@ export function LandingPage({ map, profile, onPreview, onEdit, onClose }: { map:
             </div>
           )}
           <div className="sale__cta">
-            <button className="btn btn--primary" disabled>{isFree ? 'Get the map' : `Buy for ${formatPrice(price)}`}</button>
+            {get}
             <button className="btn" onClick={onPreview}>{isFree ? 'See the map' : 'Preview the map'}</button>
           </div>
-          <p className="muted small">{isFree ? 'Getting maps' : 'Buying'} isn’t open yet.</p>
+          {note && <p className="muted small" role="status">{note}</p>}
         </div>
         <div className="sale__cover">{cover ? <img src={cover} alt="" /> : <span>Add a cover photo in Edit page</span>}</div>
       </div>

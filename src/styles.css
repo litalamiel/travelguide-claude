@@ -1086,3 +1086,16 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 
 /* Hebrew and Arabic names keep their own order next to English words and numbers. */
 .plist__count strong, .pcard strong, .mapsw strong, .studio__txt strong, .maplist strong, .detail h2, .store__name strong, .openlist span { unicode-bidi: plaintext; text-align: left; }
+
+/* Selling and buying */
+.store__right { display: grid; gap: 28px; min-width: 0; }
+.page .paid h2 { margin-bottom: 6px; }
+.paid__row { display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; } .paid > .paid__row:last-child, .paid > p + .paid__row { margin-top: 18px; }
+.paid h2 + .paid__row { align-items: center; margin-top: 0; } .paid h2 + .paid__row p { flex: 1; min-width: 200px; }
+.paid__row .field { flex: 1; min-width: 200px; margin: 0; } .paid__row .btn { height: 46px; }
+.page .paid .small { margin-top: 12px; }
+.studio__update { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: #fff; border-radius: 14px; padding: 12px 14px; }
+.studio__update > span { display: flex; flex-direction: column; font-size: 15px; line-height: 1.35; } .studio__update small { font-size: 14px; color: var(--muted); } .studio__update .btn { flex: none; }
+.mapgrid__none { display: grid; place-items: center; height: 100%; color: #fff; }
+.page .mymaps__first { margin-top: 28px; } .page .mymaps__note { margin-top: 14px; }
+a.sale__by { color: inherit; text-decoration: none; width: fit-content; } a.sale__by:hover strong { text-decoration: underline; }

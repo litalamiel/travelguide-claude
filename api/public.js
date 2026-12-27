@@ -4,6 +4,7 @@
 // Locked names, notes, photos and exact spots are never sent. See publish_map in supabase/accounts.sql.
 // Vercel keeps each answer for a minute, so a busy page doesn't reach the database for every visitor.
 import { db, dbUrl } from './_lib/db.js';
+import { live, stripeOn } from './_lib/stripe.js';
 
 const HANDLE = /^[a-z0-9-]{2,30}$/;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -21,6 +22,8 @@ export default async function handler(req, res) {
     const out = store ? await db.rpc('public_store', { p_handle: store }) : await db.rpc('public_map', { p_listing: map });
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
     if (!out) return res.status(404).json({ error: store ? 'There’s no store at this address.' : 'This map isn’t in the store any more.' });
+    // Whether the Buy button works: the creator can be paid, and it's real money.
+    if (map && !store) out.canBuy = out.price <= 0 || (stripeOn && live && (await db.rpc('can_sell', { p_listing: map, p_live: true })));
     if (out.avatar) out.avatar = `media:${out.avatar}`;
     if (out.store?.avatar) out.store.avatar = `media:${out.store.avatar}`;
     return res.status(200).json(withUrls(out));

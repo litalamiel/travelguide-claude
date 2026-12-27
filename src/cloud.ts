@@ -2,6 +2,7 @@
 // and then the app works as before, saving only in this browser.
 // The rules about who may see what are in supabase/accounts.sql, not here.
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import { publicRoute } from './route';
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
 const KEY = ((import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) ?? '').trim();
@@ -37,7 +38,7 @@ export async function getSession(): Promise<Session | null> {
 export type LoginWith = 'google' | 'facebook';
 /** Leaves the page for Google's or Meta's own login and comes back signed in. The app never sees a password. */
 export async function signIn(provider: LoginWith) {
-  const { error } = await (await cloud()).auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin + import.meta.env.BASE_URL } });
+  const { error } = await (await cloud()).auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin + (publicRoute(window.location.pathname) ? window.location.pathname : import.meta.env.BASE_URL) } });
   if (error) throw error;
 }
 

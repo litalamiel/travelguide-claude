@@ -9,7 +9,7 @@ Map-first travel planner. Look: "Sky blue" (pale blue page, white rounded cards,
 - Import from a reel: paste the reel link; the server function `api/reel.js` reads the caption from Instagram's public embed page by itself, then the app finds place names and matches them on the map. If a reel can't be read (private, removed), the user can paste the caption instead.
 - Plan trip: nights, max driving per day and pace → places grouped into days, ordered, with colored routes per day.
 - Multiple maps: create, rename, switch and delete maps, one per trip. Each map keeps its own places.
-- Creators have a store (`src/Store.tsx`): name, link, photo, short bio, Instagram and the maps to show. Each map has a page with its price (0 = free), what's inside and a preview with locked places. The store is only saved in the browser, so its link doesn't work for others yet, and buying isn't connected (next: accounts, then Stripe).
+- Creators have a store (`src/Store.tsx`): name, link, photo, short bio, Instagram and the maps to show. Each map has a page with its price (0 = free), what's inside and a preview with locked places. The store link and map pages are public once a map is turned on. Buying goes through Stripe: see [PAYMENTS.md](PAYMENTS.md).
 - Maps are saved in the browser (localStorage). New visitors see the front page (`src/Landing.tsx`, always at `#welcome`); "See Paris" opens a sample Paris map.
 - Sample photos in `public/photos` are from Wikimedia Commons. Their credits are in `src/credits.json` and are shown in the front page footer; keep the two in step.
 

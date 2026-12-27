@@ -10,8 +10,8 @@ import { AccountButton } from './Account';
 import { cloudOn } from './cloud';
 import './landing.css';
 
-/** 'new' starts an empty map, 'sample' opens the Paris example, 'creator' opens the creator's store setup, 'trips' opens the saved trips. */
-export type Entry = 'new' | 'sample' | 'creator' | 'trips';
+/** 'new' starts an empty map, 'sample' opens the Paris example, 'creator' opens the creator's store setup, 'trips' opens the saved trips, 'maps' the My maps page. */
+export type Entry = 'new' | 'maps' | 'sample' | 'creator' | 'trips';
 
 const photo = (n: string) => `${import.meta.env.BASE_URL}photos/${n}.jpg`;
 
@@ -55,7 +55,7 @@ const CREDITS = Object.values(credits);
 
 /** Public front page: the first page for new visitors, and where "Travel Maps" leads. People with maps get a way back to them. */
 export default function Landing({ hasMaps, creator, onEnter }: { hasMaps: boolean; creator: boolean; onEnter: (how: Entry) => void }) {
-  const menu: MenuProps | undefined = hasMaps ? { active: 'home', creator, onMap: () => onEnter('new'), onMine: () => onEnter(creator ? 'creator' : 'trips') } : undefined;
+  const menu: MenuProps | undefined = hasMaps ? { active: 'home', creator, onMap: () => onEnter(creator ? 'new' : 'maps'), onMine: () => onEnter(creator ? 'creator' : 'trips') } : undefined;
   const start = hasMaps ? 'My maps' : 'Start a map';
   return (
     <div className={'lp' + (menu ? ' lp--menu' : '')}>
@@ -63,7 +63,7 @@ export default function Landing({ hasMaps, creator, onEnter }: { hasMaps: boolea
         <a className="lp-brand" href="#welcome">Travel Maps</a>
         {menu && <Menu place="top" {...menu} />}
         <a href="#creators">For creators</a>
-        <button className="lp-btn lp-btn--small" onClick={() => onEnter('new')}>{start}</button>
+        <button className="lp-btn lp-btn--small" onClick={() => onEnter(hasMaps && !creator ? 'maps' : 'new')}>{start}</button>
         <AccountButton storeOwner={creator} onStore={() => onEnter('creator')} />
       </header>
 
@@ -75,7 +75,7 @@ export default function Landing({ hasMaps, creator, onEnter }: { hasMaps: boolea
             <p>You have hundreds of saved reels: restaurants, hotels, that one viewpoint. But when you’re finally in the city, you can’t find any of them.</p>
             <p>Paste your reels and we put each place on a map, then plan your days around them.</p>
             <div className="lp-cta">
-              <button className="lp-btn" onClick={() => onEnter('new')}>{start}</button>
+              <button className="lp-btn" onClick={() => onEnter(hasMaps && !creator ? 'maps' : 'new')}>{start}</button>
               {!hasMaps && <button className="lp-btn lp-btn--light" onClick={() => onEnter('sample')}>See Paris</button>}
             </div>
           </div>

@@ -5,11 +5,15 @@ import './styles.css';
 import Landing, { type Entry } from './Landing';
 import AccountWindows from './Account';
 import { comesSignedIn, useAccount, watchAccount } from './session';
+import { publicRoute } from './route';
 import { STORE_HASH, hasStore, loadMode, markStoreOpened, saveMode } from './account';
 import { hasSavedMaps, loadMaps, newMap, saveMaps } from './storage';
 
 // The map app is loaded only when it's needed, so the landing page opens fast.
 const App = lazy(() => import('./App'));
+// A creator's store or map, opened from a link by anyone.
+const Public = lazy(() => import('./Public'));
+const route = publicRoute(window.location.pathname);
 
 /** New visitors see the landing page. Saved work or reels sent by the bookmark open the app; #welcome always shows the page. */
 function startsOnLanding() {
@@ -20,12 +24,13 @@ function startsOnLanding() {
 }
 
 // Someone new who logs in starts with their own empty map, not the Paris example.
-if (comesSignedIn() && !hasSavedMaps()) saveMaps([newMap('My map')]);
+if (!route && comesSignedIn() && !hasSavedMaps()) saveMaps([newMap('My map')]);
 
 function Root() {
   const [landing, setLanding] = useState(startsOnLanding);
   const [openStore, setOpenStore] = useState(false);
   const [openTrips, setOpenTrips] = useState(0);
+  const [openMaps, setOpenMaps] = useState(0);
   // Once opened, the app stays loaded behind the landing page, so going there and back loses nothing.
   const [app, setApp] = useState({ opened: !landing, key: 0 });
   // Signed-in work is kept up to date even while the home page is on screen, so the app loads behind it.
@@ -57,6 +62,7 @@ function Root() {
       saveMode('traveler');
       if (how === 'new') saveMaps([newMap('My map')]);
     }
+    setOpenMaps((n) => (how === 'maps' ? n + 1 : 0));
     setOpenTrips((n) => (how === 'trips' ? n + 1 : 0));
     // Leave a step for the home page behind, so the browser's back button returns to it.
     const here = window.location.pathname + window.location.search;
@@ -69,10 +75,15 @@ function Root() {
   return (
     <>
       {landing && <Landing hasMaps={hasSavedMaps()} creator={loadMode() === 'creator' && hasStore(loadMaps())} onEnter={enter} />}
-      {app.opened && <div className="app-root" hidden={landing}><Suspense fallback={null}><App key={app.key} openStore={openStore} openTrips={openTrips} /></Suspense></div>}
+      {app.opened && <div className="app-root" hidden={landing}><Suspense fallback={null}><App key={app.key} openStore={openStore} openTrips={openTrips} openMaps={openMaps} /></Suspense></div>}
       <AccountWindows />
     </>
   );
 }
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><Root /></React.StrictMode>);
+function PublicRoot() {
+  useEffect(() => { watchAccount(); }, []);
+  return <><Suspense fallback={null}><Public route={route!} /></Suspense><AccountWindows /></>;
+}
+
+createRoot(document.getElementById('root')!).render(<React.StrictMode>{route ? <PublicRoot /> : <Root />}</React.StrictMode>);
