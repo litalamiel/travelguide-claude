@@ -106,7 +106,7 @@ create table if not exists public.api_hits (
 
 -- ───────────── Small helpers ─────────────
 -- Change this together with TERMS_VERSION in src/cloud.ts when the terms change.
-create or replace function public.current_terms() returns text language sql immutable set search_path = '' as $$ select '2026-12-26' $$;
+create or replace function public.current_terms() returns text language sql immutable set search_path = '' as $$ select '2026-12-27' $$;
 
 create or replace function public.has_access(p_listing uuid) returns boolean
 language sql stable security definer set search_path = '' as $$

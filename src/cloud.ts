@@ -11,7 +11,7 @@ export const CLOUD_URL = ((import.meta.env.VITE_SUPABASE_URL as string | undefin
 export const cloudOn = Boolean(CLOUD_URL && KEY && !KEY.startsWith('sb_secret_'));
 
 /** The version of the terms people agree to. Change it together with current_terms() in supabase/accounts.sql. */
-export const TERMS_VERSION = '2026-12-26';
+export const TERMS_VERSION = '2026-12-27';
 
 let made: Promise<SupabaseClient> | undefined;
 /** Loaded only when it's needed, so the front page stays fast. */
