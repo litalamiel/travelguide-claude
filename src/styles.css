@@ -568,6 +568,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .detail--story { gap: 12px; }
 .story { position: relative; height: min(60vh, 600px); max-width: 100%; aspect-ratio: 9 / 16; align-self: center; border-radius: 16px; overflow: hidden; background: #17293A; flex-shrink: 0; }
 .story__video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.story__video[hidden] { display: none; }
 .story__bars { position: absolute; left: 8px; right: 8px; top: 8px; display: flex; gap: 4px; z-index: 2; }
 .story__bar { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.4); overflow: hidden; }
 .story__bar span { display: block; height: 100%; background: #fff; }
@@ -581,7 +582,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .story__count { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.5); color: #fff; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 2px 8px; z-index: 2; }
 .detail__note { margin: 0; font-size: 14px; color: #34495A; }
 .tag--free { background: #E3EEF5; color: #17293A; }
-@media (max-width: 720px) { .detail--story .story { height: 44vh; } }
+@media (max-width: 720px) { .detail--story .story { height: min(70vh, 640px); } }
 
 /* 4A: landing page */
 .landing { position: absolute; inset: 0; z-index: 25; background: #F6FAFC; overflow-y: auto; }
