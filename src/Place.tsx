@@ -1,10 +1,51 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES, KIDS, categoryById } from './categories';
 import { fileToDataUrl } from './photos';
 import type { CategoryId, PendingPlace, Place } from './types';
 import { langName, looksNonEnglish, translateToEnglish } from './reel';
 import { StoryPlayer, useClipUrls } from './Stories';
 import { newClipId, saveClip, videoThumb } from './clips';
+
+/** Phones: swiping down from the top of the place card closes it, like the places list. */
+function useSwipeClose(onClose: () => void) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let from: { x: number; y: number; at: number } | undefined;
+    let dragging = false;
+    const drop = () => { from = undefined; dragging = false; el.style.transform = ''; el.style.transition = ''; };
+    const start = (e: TouchEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.touches.length > 1 || !window.matchMedia('(max-width: 720px)').matches || el.scrollTop > 0 || t.closest('input, textarea, select')) return;
+      from = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp };
+    };
+    const move = (e: TouchEvent) => {
+      if (!from) return;
+      const dy = e.touches[0].clientY - from.y;
+      if (!dragging) {
+        const dx = Math.abs(e.touches[0].clientX - from.x);
+        if (Math.max(dx, Math.abs(dy)) < 6) return;
+        if (dx > Math.abs(dy) || dy < 0) { from = undefined; return; }
+        dragging = true; el.style.transition = 'none';
+      }
+      e.preventDefault();
+      el.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    };
+    const end = (e: TouchEvent) => {
+      const dy = from && dragging ? e.changedTouches[0].clientY - from.y : 0;
+      const quick = from ? dy / Math.max(1, e.timeStamp - from.at) > 0.4 : false;
+      drop();
+      if (dy > (quick ? 30 : 110)) onClose();
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', drop);
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', drop); };
+  }, [onClose]);
+  return ref;
+}
 
 function Svg({ d, size = 18 }: { d: string; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
@@ -264,6 +305,9 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
 }) {
   const c = categoryById(place.category);
   const [editing, setEditing] = useState(false);
+  const sheet = useSwipeClose(onClose);
+  // Phones: a place with stories or photos opens over the whole screen.
+  const full = place.stories?.length || place.photos?.length ? ' detail--full' : '';
   const [confirmRemove, setConfirmRemove] = useState(false);
   const mine = got && (
     <label className="field">Notes
@@ -274,7 +318,7 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
   if (creatorName && place.source !== 'reel') {
     // Design 3A: creator, tags, name, story player, note.
     return (
-      <aside className="detail detail--story" aria-label={`${place.name} details`}>
+      <aside ref={sheet} className={'detail detail--story' + full} aria-label={`${place.name} details`}>
         <button className="icon-btn detail__close" aria-label="Close" onClick={onClose}><Svg d="M6 6l12 12M18 6L6 18" size={20} /></button>
         <div className="card__tags">
           <span className="tag" style={{ background: c.color, color: '#fff' }}>{c.label}</span>
@@ -313,7 +357,7 @@ export function PlaceDetail({ place, onUpdate, onRemove, onClose, readOnly, sell
     );
   }
   return (
-    <aside className="detail" aria-label={`${place.name} details`}>
+    <aside ref={sheet} className={'detail' + full} aria-label={`${place.name} details`}>
       <button className="icon-btn detail__close" aria-label="Close" onClick={onClose}><Svg d="M6 6l12 12M18 6L6 18" size={20} /></button>
       {place.source === 'reel' && <CreatorHeader reel={place.reel ?? {}} reelUrl={place.reelUrl} />}
       <h2 className="detail__title">{place.name}</h2>
