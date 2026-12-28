@@ -1173,8 +1173,9 @@ a.sale__by { color: inherit; text-decoration: none; width: fit-content; } a.sale
 
 /* Phones: a place with stories or photos fills the screen. Swipe down or X closes it. */
 @media (max-width: 720px) {
-  .detail.detail--full { position: fixed; inset: 0; z-index: 40; max-height: none; width: 100vw; height: 100svh; border-radius: 0; box-sizing: border-box; padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
-  .detail--full.detail--story .story { height: min(72svh, 760px); }
+  .detail.detail--full { position: fixed; inset: 0; z-index: 40; max-height: none; width: 100vw; height: 100svh; height: 100dvh; border-radius: 0; box-sizing: border-box; padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  /* The whole story fits above the home bar, under the place name, on every iPhone. */
+  .detail--full.detail--story .story { height: min(760px, calc(100svh - 180px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
   .detail--full .carousel { height: min(56svh, 520px); max-height: none; }
   .detail--full .detail__close { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 10px; z-index: 41; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 }
